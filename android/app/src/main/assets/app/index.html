@@ -12,7 +12,7 @@
     <p>Rezept fotografieren, Produkte prüfen, ab in den REWE-Warenkorb.</p>
   </header>
 
-  <main>
+  <main id="seite-liste">
     <div id="hinweis" class="hinweis" hidden></div>
 
     <section id="einfuegen-box">
@@ -44,16 +44,6 @@
       <button id="in-warenkorb" type="button">In den Warenkorb</button>
     </section>
 
-    <details id="einstellungen">
-      <summary>Liefermarkt und Updates</summary>
-      <label class="feld">Deine PLZ (nur nötig, wenn bei rewe.de noch kein Lieferservice gewählt ist)
-        <input id="plz" inputmode="numeric" maxlength="5" autocomplete="postal-code">
-      </label>
-      <button id="plz-speichern" type="button" class="zwei">Liefermarkt suchen</button>
-      <p id="markt-status" class="klein"></p>
-      <p class="klein"><span id="version"></span></p>
-      <button id="update" type="button" class="zwei">Nach Update suchen</button>
-    </details>
 
     <section id="warenkorb" hidden>
       <h2>Warenkorb</h2>
@@ -61,6 +51,44 @@
       <p id="korb-summe"></p>
       <ul id="korb-hinweise" class="klein"></ul>
       <p>Lieferslot wählen und bestellen: im Reiter <strong>REWE</strong> oder in der REWE App.</p>
+    </section>
+  </main>
+
+  <main id="seite-einstellungen" hidden>
+    <h2>Einstellungen</h2>
+
+    <section class="karte">
+      <h3>Liefermarkt</h3>
+      <p class="klein">Normalerweise nimmt die App den Markt, den du im Reiter REWE gewählt hast. Klappt das nicht, hier deine PLZ eintragen.</p>
+      <label class="feld">PLZ
+        <input id="plz" inputmode="numeric" maxlength="5" autocomplete="postal-code">
+      </label>
+      <button id="plz-speichern" type="button" class="zwei">Liefermarkt suchen</button>
+      <p id="markt-status" class="klein"></p>
+    </section>
+
+    <section class="karte">
+      <h3>Updates</h3>
+      <p class="klein"><span id="version"></span>. Neue Versionen meldet die App beim Start.</p>
+      <button id="update" type="button" class="zwei">Nach Update suchen</button>
+    </section>
+
+    <section class="karte">
+      <h3>Wenn etwas hakt</h3>
+      <p class="klein">Rezept-Seite leer oder schwarz? Neu laden hilft oft. Sonst das Protokoll kopieren und weiterschicken.</p>
+      <button id="rezept-neu" type="button" class="zwei">Rezept-Seite neu laden</button>
+      <button id="rewe-neu" type="button" class="zwei">REWE-Seite neu laden</button>
+      <details>
+        <summary>Protokoll der Rezept-Seite</summary>
+        <pre id="protokoll" class="protokoll"></pre>
+        <button id="protokoll-kopieren" type="button" class="zwei">Protokoll kopieren</button>
+      </details>
+    </section>
+
+    <section class="karte">
+      <h3>Über RezeptFresh</h3>
+      <p class="klein">Hobbyprojekt, nicht verbunden mit REWE oder Anthropic. Anleitung und Quelltext:</p>
+      <button id="anleitung" type="button" class="zwei">Anleitung öffnen</button>
     </section>
   </main>
 

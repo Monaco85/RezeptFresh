@@ -38,4 +38,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .marke.angebot { background: #f2b705; color: #2a1a00; }
 .marke.bio { background: light-dark(#dff1d8, #24401c); }
 .feld { display: grid; gap: 6px; font-size: 14px; color: var(--mute); margin-top: 8px; }
-#einstellungen { margin-top: 18px; }
+.karte { background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+.karte h3 { margin: 0 0 6px; font-size: 18px; }
+.karte button + button { margin-top: 8px; }
+.protokoll { white-space: pre-wrap; word-break: break-word; font-size: 12px; max-height: 50vh; overflow: auto; background: var(--bg); border: 1px solid var(--linie); border-radius: 8px; padding: 8px; }

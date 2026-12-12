@@ -17,7 +17,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -48,7 +51,7 @@ import java.util.Collections
  */
 class MainActivity : Activity() {
 
-    private enum class Reiter { REZEPT, LISTE, REWE }
+    private enum class Reiter { REZEPT, LISTE, REWE, EINSTELLUNGEN }
 
     private lateinit var rezept: WebView
     private lateinit var liste: WebView
@@ -63,10 +66,12 @@ class MainActivity : Activity() {
     private var kameraDatei: File? = null
     private var kameraUri: Uri? = null
     private var wartendeApk: File? = null
+    private val protokoll = ArrayDeque<String>()
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WebView.setWebContentsDebuggingEnabled(true) // Fehlersuche per chrome://inspect
 
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -78,12 +83,50 @@ class MainActivity : Activity() {
             settings.allowFileAccess = false
             // Das Artefakt ruft RezeptApp.liste(text) auf, wenn es in dieser App läuft
             addJavascriptInterface(RezeptBruecke(), "RezeptApp")
-            webViewClient = WebViewClient()
+            settings.databaseEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false) // Links mit neuem Fenster bleiben hier
+            settings.mediaPlaybackRequiresUserGesture = false
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    merke("geladen: $url")
+                    // Nach dem Login landet claude.ai auf der Startseite: zurück zum Rezept-Artefakt
+                    val u = Uri.parse(url)
+                    val pfad = u.path ?: "/"
+                    if (u.host == "claude.ai" && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
+                        merke("zurück zum Artefakt")
+                        view.loadUrl(ARTEFAKT)
+                    }
+                }
+
+                override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+                    if (req.isForMainFrame) merke("Fehler ${err.errorCode} ${err.description}: ${req.url}")
+                }
+
+                override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+                    merke("HTTP ${res.statusCode}: ${req.url.host}${req.url.path}")
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    merke("Seite abgestürzt, lade neu")
+                    view.post { view.loadUrl(ARTEFAKT) }
+                    return true
+                }
+            }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                     dateiRueckruf?.onReceiveValue(null)
                     dateiRueckruf = cb
-                    fotoWaehlen(p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    // „Foto machen“ im Artefakt hat capture gesetzt: direkt die Kamera
+                    if (p.isCaptureEnabled) kameraStarten()
+                    else galerieStarten(p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    return true
+                }
+
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                        merke("${m.messageLevel()}: ${m.message().take(300)} (${m.sourceId().substringAfterLast('/').take(60)}:${m.lineNumber()})")
+                    }
                     return true
                 }
             }
@@ -130,10 +173,11 @@ class MainActivity : Activity() {
         val leiste = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#3B1F3A"))
-            for ((r, name) in listOf(Reiter.REZEPT to "Rezept", Reiter.LISTE to "Liste", Reiter.REWE to "REWE")) {
+            for ((r, name) in listOf(Reiter.REZEPT to "Rezept", Reiter.LISTE to "Liste", Reiter.REWE to "REWE", Reiter.EINSTELLUNGEN to "⚙")) {
                 val b = tab(name) { zeige(r) }
+                b.contentDescription = if (r == Reiter.EINSTELLUNGEN) "Einstellungen" else name
                 knoepfe[r] = b
-                addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (r == Reiter.EINSTELLUNGEN) 0.6f else 1f))
             }
         }
         setContentView(LinearLayout(this).apply {
@@ -258,15 +302,26 @@ class MainActivity : Activity() {
 
     private fun ansicht(r: Reiter) = when (r) {
         Reiter.REZEPT -> rezept
-        Reiter.LISTE -> liste
+        Reiter.LISTE, Reiter.EINSTELLUNGEN -> liste
         Reiter.REWE -> rewe
     }
 
     private fun zeige(r: Reiter) {
         aktiv = r
-        for (x in Reiter.values()) {
-            ansicht(x).visibility = if (x == r) View.VISIBLE else View.INVISIBLE
-            knoepfe[x]?.alpha = if (x == r) 1f else 0.6f
+        val sichtbar = ansicht(r)
+        for (v in listOf(rezept, liste, rewe)) v.visibility = if (v == sichtbar) View.VISIBLE else View.INVISIBLE
+        for (x in Reiter.values()) knoepfe[x]?.alpha = if (x == r) 1f else 0.6f
+        if (r == Reiter.LISTE || r == Reiter.EINSTELLUNGEN) {
+            val seite = if (r == Reiter.LISTE) "liste" else "einstellungen"
+            liste.evaluateJavascript("window.zeigeSeite && window.zeigeSeite('$seite')", null)
+        }
+    }
+
+    /** Kleines Fehlerprotokoll für den Reiter Rezept (Einstellungen → Protokoll). */
+    private fun merke(text: String) {
+        synchronized(protokoll) {
+            protokoll.addLast("${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date())} $text")
+            while (protokoll.size > 80) protokoll.removeFirst()
         }
     }
 
@@ -286,16 +341,6 @@ class MainActivity : Activity() {
     }
 
     // ---------- Foto für das Artefakt: eigene Auswahl Kamera oder Galerie ----------
-    private fun fotoWaehlen(mehrere: Boolean) {
-        AlertDialog.Builder(this)
-            .setTitle("Rezeptfoto")
-            .setItems(arrayOf("Kamera", "Aus der Galerie")) { _, welche ->
-                if (welche == 0) kameraStarten() else galerieStarten(mehrere)
-            }
-            .setOnCancelListener { abbrechen() }
-            .show()
-    }
-
     private fun kameraStarten() {
         val ordner = File(cacheDir, "fotos").apply { mkdirs() }
         ordner.listFiles()?.forEach { it.delete() } // alte Fotos wegräumen
@@ -370,7 +415,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         val v = ansicht(aktiv)
         when {
-            aktiv != Reiter.LISTE && v.canGoBack() -> v.goBack()
+            (aktiv == Reiter.REZEPT || aktiv == Reiter.REWE) && v.canGoBack() -> v.goBack()
             aktiv != Reiter.REZEPT -> zeige(Reiter.REZEPT)
             else -> super.onBackPressed()
         }
@@ -411,6 +456,29 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun version(): String = versionName()
+
+        @JavascriptInterface
+        fun rezeptNeuLaden() = runOnUiThread {
+            merke("neu laden")
+            rezept.loadUrl(ARTEFAKT)
+            zeige(Reiter.REZEPT)
+        }
+
+        @JavascriptInterface
+        fun reweNeuLaden() = runOnUiThread {
+            rewe.loadUrl("https://www.rewe.de/")
+            zeige(Reiter.REWE)
+        }
+
+        @JavascriptInterface
+        fun protokoll(): String = synchronized(protokoll) { protokoll.joinToString("\n") }
+
+        @JavascriptInterface
+        fun kopieren(text: String) = runOnUiThread {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("RezeptFresh", text))
+            Toast.makeText(this@MainActivity, "Kopiert", Toast.LENGTH_SHORT).show()
+        }
 
         @JavascriptInterface
         fun updateSuchen() = this@MainActivity.updateSuchen(manuell = true)

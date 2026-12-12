@@ -71,7 +71,7 @@ async function markt() {
     try { marktId = marktAusKonfiguration(JSON.parse(r.text)); } catch {}
   }
   if (!marktId) marktId = localStorage.getItem("markt");
-  if (!marktId) throw new KeinMarkt("Noch kein Liefermarkt: unten bei „Liefermarkt und Updates“ deine PLZ eintragen.");
+  if (!marktId) throw new KeinMarkt("Noch kein Liefermarkt: im Reiter REWE PLZ eingeben und „Lieferservice“ wählen, oder unter ⚙ Einstellungen deine PLZ eintragen.");
   return marktId;
 }
 
@@ -252,7 +252,6 @@ async function produkteSuchen(liste) {
     } catch (e) {
       r.produkte = null;
       hinweis(e.message, true, e instanceof BotPruefung || e instanceof KeineSeite);
-      if (e instanceof KeinMarkt) $("einstellungen").open = true;
       zeile(r);
       break;
     }
@@ -344,6 +343,18 @@ $("plz-speichern").addEventListener("click", async () => {
 });
 $("version").textContent = "Version " + app.version();
 $("update").addEventListener("click", () => app.updateSuchen());
+$("rezept-neu").addEventListener("click", () => app.rezeptNeuLaden());
+$("rewe-neu").addEventListener("click", () => app.reweNeuLaden());
+$("protokoll-kopieren").addEventListener("click", () => app.kopieren(app.protokoll()));
+$("anleitung").addEventListener("click", () => app.oeffne("https://monaco85.github.io/RezeptFresh/"));
+
+// Seiten: Liste und Einstellungen (Reiter ⚙)
+window.zeigeSeite = (seite) => {
+  $("seite-liste").hidden = seite !== "liste";
+  $("seite-einstellungen").hidden = seite !== "einstellungen";
+  if (seite === "einstellungen") $("protokoll").textContent = app.protokoll() || "Noch keine Einträge.";
+  window.scrollTo(0, 0);
+};
 
 // Text, der per „Teilen“ an die App geschickt wurde
 window.geteilt = (text) => {

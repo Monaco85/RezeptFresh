@@ -14,7 +14,7 @@ Privates Hobbyprojekt, nicht von REWE oder Anthropic. Es nutzt die Schnittstelle
 4. Foto → **Rezept lesen** → **Für Warenkorb kopieren**. Die Liste springt in den Reiter **Liste**.
 5. Unter „Bevorzugen“ Bio, Vegan, Halal, Koscher, Hausmarke oder Angebot ankreuzen, Produkte prüfen, **In den Warenkorb**.
 
-Updates: Die App fragt beim Start, wenn es eine neue Version gibt („Liefermarkt und Updates“ → „Nach Update suchen“ geht auch).
+Updates: Die App fragt beim Start, wenn es eine neue Version gibt (von Hand: ⚙ Einstellungen → „Nach Update suchen“).
 
 ## Aufbau
 

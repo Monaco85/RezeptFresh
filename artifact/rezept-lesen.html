@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rezept-Warenkorb</title>
+<title>RezeptFresh</title>
 <meta name="claude:search" content="Ein Werkzeug, das Rezeptfotos mit Claude liest und daraus eine Einkaufsliste macht. Man lädt ein oder mehrere Fotos hoch, rechnet auf die gewünschten Portionen um, hakt Vorräte ab und kopiert die Liste für eine Browser-Erweiterung oder sucht jede Zutat im Online-Supermarkt. Dunkler Auberginen-Kopf mit gelbem Fotofeld, darunter die Zutaten als Karten. Auch Einkaufslisten-Generator oder Rezept-Scanner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
@@ -19,7 +19,8 @@ header{background:var(--top);color:var(--topink)}
 h1{font-weight:800;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px}
 header p{margin:0 0 20px;color:#dccbd9;max-width:60ch}
 .foto{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:var(--gelb);color:var(--gelbink);border-radius:18px;padding:clamp(16px,3vw,28px)}
-.drop{display:grid;place-items:center;text-align:center;min-height:180px;border:2px dashed #7a5a00;border-radius:14px;padding:18px;cursor:pointer;font-weight:600;font-size:18px}
+.quellen{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gross{display:block;font-size:34px;line-height:1.1;margin-bottom:4px}.hinweis-klein{font-size:14px}.foto button.leeren{color:var(--gelbink);border-color:#7a5a00;justify-self:start}
+.drop{position:relative;display:grid;place-items:center;text-align:center;min-height:130px;border:2px dashed #7a5a00;border-radius:14px;padding:18px;cursor:pointer;font-weight:600;font-size:18px}
 .drop:focus-within{outline:3px solid var(--top);outline-offset:2px}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 .drop small{display:block;font-weight:400;font-size:15px;margin-top:4px}
@@ -57,14 +58,22 @@ summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:
 <body>
 <header class="band">
   <div class="in">
-    <h1>Rezept-Warenkorb</h1>
+    <h1>RezeptFresh</h1>
     <p>Rezept fotografieren, Claude liest die Zutaten, du prüfst die Liste und schickst sie in den REWE-Warenkorb.</p>
     <form class="foto" id="form">
-      <label class="drop" id="drop">
-        <input id="fotos" type="file" accept="image/*" multiple>
-        <span>Foto aufnehmen oder auswählen<small>bis zu 4 Bilder, z. B. Vorder- und Rückseite</small></span>
-      </label>
+      <div class="quellen">
+        <label class="drop">
+          <input id="kamera" type="file" accept="image/*" capture="environment">
+          <span><b class="gross">📷</b>Foto machen</span>
+        </label>
+        <label class="drop">
+          <input id="fotos" type="file" accept="image/*" multiple>
+          <span><b class="gross">🖼️</b>Aus der Galerie</span>
+        </label>
+      </div>
+      <small class="hinweis-klein">Bis zu 4 Bilder, z. B. Vorder- und Rückseite. Weitere Fotos einfach nacheinander hinzufügen.</small>
       <div class="vorschau" id="vorschau"></div>
+      <button id="leeren" type="button" class="zwei leeren" hidden>Fotos entfernen</button>
       <div class="reihe">
         <label class="feld">Portionen <input id="portionen" type="number" min="1" max="50" placeholder="wie im Rezept"></label>
         <button id="lesen" type="submit" disabled>Rezept lesen</button>
@@ -85,7 +94,7 @@ summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:
         <span id="kopiert" class="unter" style="margin:0"></span>
       </div>
       <textarea id="kopie" readonly hidden aria-label="Liste zum Kopieren"></textarea>
-      <p class="unter" id="weiter" hidden>Dann in Firefox die Erweiterung Rezept-Warenkorb öffnen und <b>Liste einfügen</b> tippen. Oder jede Zutat über den Link einzeln bei REWE suchen.</p>
+      <p class="unter" id="weiter" hidden>Dann in der App RezeptFresh im Reiter Liste <b>Liste einfügen</b> tippen. Oder jede Zutat über den Link einzeln bei REWE suchen.</p>
     </section>
 
     <details id="verlauf-box">
@@ -147,15 +156,24 @@ async function verkleinern(datei) {
   return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
 }
 
-$("fotos").addEventListener("change", async (ev) => {
-  const dateien = [...ev.target.files].slice(0, 4);
-  status(dateien.length ? "Bereite Fotos vor …" : "");
+async function fotosDazu(ev) {
+  const dateien = [...ev.target.files];
+  ev.target.value = "";
+  if (!dateien.length) return;
+  status("Bereite Fotos vor …");
   try {
-    fotos = await Promise.all(dateien.map(verkleinern));
+    fotos = [...fotos, ...(await Promise.all(dateien.map(verkleinern)))].slice(0, 4);
   } catch {
-    fotos = [];
     return status("Ein Foto lässt sich nicht öffnen. Bitte JPEG oder PNG nehmen.", true);
   }
+  fotosZeigen();
+}
+$("fotos").addEventListener("change", fotosDazu);
+$("kamera").addEventListener("change", fotosDazu);
+$("leeren").addEventListener("click", () => { fotos = []; fotosZeigen(); });
+
+function fotosZeigen() {
+  $("leeren").hidden = !fotos.length;
   $("vorschau").replaceChildren(...fotos.map((b) => {
     const img = document.createElement("img");
     img.src = URL.createObjectURL(b);
@@ -164,7 +182,7 @@ $("fotos").addEventListener("change", async (ev) => {
   }));
   $("lesen").disabled = !fotos.length;
   status(fotos.length ? `${fotos.length} Foto${fotos.length > 1 ? "s" : ""} bereit.` : "");
-});
+}
 
 // ---------- Claude ----------
 const ANWEISUNG = `Du liest Rezepte von Fotos (Kochbuch, Zeitschrift, Handschrift, Bildschirmfoto) und gibst die Zutatenliste für einen Online-Einkauf in einem deutschen Supermarkt zurück.
