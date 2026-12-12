@@ -1,0 +1,41 @@
+:root { color-scheme: light dark; --bg: light-dark(#fff, #170d17); --ink: light-dark(#1d121c, #f4eef3); --mute: light-dark(#6b5d69, #b9a9b6); --linie: light-dark(#e7dfe6, #3a2a39); --karte: light-dark(#fff, #211520); --top: #3b1f3a; --gelb: #f2b705; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+header { background: var(--top); color: #fbf3fa; padding: 18px 16px 16px; }
+h1 { margin: 0 0 4px; font-size: 28px; line-height: 1.1; }
+header p { margin: 0; color: #dccbd9; font-size: 15px; }
+main { padding: 16px; max-width: 760px; margin: 0 auto; }
+h2 { font-size: 22px; margin: 8px 0 12px; }
+button { font: inherit; font-weight: 700; min-height: 48px; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--top); color: #fff; width: 100%; }
+button.zwei { background: transparent; color: var(--ink); border: 1px solid var(--linie); margin-top: 8px; }
+button:disabled { opacity: .5; }
+#einfuegen { background: var(--gelb); color: #2a1a00; font-size: 18px; }
+details { margin-top: 10px; }
+summary { min-height: 44px; display: flex; align-items: center; color: var(--mute); }
+textarea, select, input { font: inherit; font-size: 16px; width: 100%; padding: 8px 10px; border: 1px solid var(--linie); border-radius: 10px; background: var(--karte); color: var(--ink); }
+#status { min-height: 1.4em; color: var(--mute); font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; }
+#zeilen li { background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+#zeilen li.aus { opacity: .5; }
+#zeilen .n { font-weight: 700; }
+#zeilen .m { color: var(--mute); font-size: 14px; }
+#zeilen input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--top); grid-column: 2; grid-row: 1 / span 2; }
+#zeilen select, #zeilen .reihe { grid-column: 1 / -1; }
+#zeilen .reihe { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+#zeilen .reihe input { width: 5rem; }
+.summe { font-size: 18px; }
+.klein { font-size: 14px; color: var(--mute); }
+.hinweis { background: #fff4d6; color: #3a2a00; border: 1px solid #e8c45a; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; }
+.hinweis.fehler { background: #fde2e2; color: #5a0a14; border-color: #e27c7c; }
+.hinweis button { margin-top: 8px; }
+#korb-liste li { padding: 6px 0; border-bottom: 1px solid var(--linie); }
+#vorlieben { border: 1px solid var(--linie); border-radius: 14px; margin: 14px 0 0; padding: 6px 12px 10px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+#vorlieben legend { color: var(--mute); font-size: 14px; padding: 0 4px; }
+#vorlieben label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+#vorlieben input { width: 24px; height: 24px; accent-color: var(--top); }
+#zeilen .marken { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.marke { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: light-dark(#efe7ee, #3a2a39); }
+.marke.angebot { background: #f2b705; color: #2a1a00; }
+.marke.bio { background: light-dark(#dff1d8, #24401c); }
+.feld { display: grid; gap: 6px; font-size: 14px; color: var(--mute); margin-top: 8px; }
+#einstellungen { margin-top: 18px; }

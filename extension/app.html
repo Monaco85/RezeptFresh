@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rezept-Warenkorb</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <h1>Rezept-Warenkorb</h1>
+    <details id="einstellungen">
+      <summary>Einstellungen</summary>
+      <label>Server-Adresse <input id="api-url" type="url" placeholder="http://127.0.0.1:8000"></label>
+      <label>API-Token <input id="api-token" type="password" autocomplete="off"></label>
+      <button id="speichern" type="button">Speichern</button>
+    </details>
+  </header>
+
+  <div id="hinweis" class="hinweis" hidden></div>
+  <button id="erlauben" type="button" hidden>Zugriff auf rewe.de und Server erlauben</button>
+
+  <section id="einfuegen-box">
+    <label for="einfuegen-text"><strong>Liste einfügen</strong> – aus dem Artefakt „Rezept-Warenkorb“ in der Claude-App, oder Zeilen wie „300 g Kürbis“</label>
+    <textarea id="einfuegen-text" rows="4" placeholder="Hier einfügen"></textarea>
+    <div class="knoepfe">
+      <button id="einfuegen" type="button">Liste einfügen</button>
+      <button id="uebernehmen" type="button" class="zwei">Text übernehmen</button>
+    </div>
+  </section>
+
+  <details id="foto-box">
+    <summary>Foto über den PC-Server lesen</summary>
+    <form id="rezept-form">
+    <label>Rezeptfoto(s) <input id="fotos" type="file" accept="image/*" multiple required></label>
+    <label>Portionen <input id="portionen" type="number" min="1" max="50" placeholder="wie im Rezept"></label>
+    <button type="submit">Rezept lesen</button>
+  </form>
+  </details>
+
+  <p id="status"></p>
+
+  <section id="ergebnis" hidden>
+    <h2 id="titel"></h2>
+    <table>
+      <thead>
+        <tr><th>Kaufen</th><th>Zutat</th><th>Menge</th><th>REWE-Produkt</th><th>Packungen</th><th>Preis</th></tr>
+      </thead>
+      <tbody id="zeilen"></tbody>
+      <tfoot><tr><td colspan="5">Summe</td><td id="summe"></td></tr></tfoot>
+    </table>
+    <p class="klein">Die Packungszahl wird im Warenkorb <strong>gesetzt</strong>. Liegt ein Produkt schon drin, wird seine Menge ersetzt.</p>
+    <button id="in-warenkorb" type="button">In den Warenkorb</button>
+  </section>
+
+  <section id="warenkorb" hidden>
+    <h2>Warenkorb</h2>
+    <ul id="korb-liste"></ul>
+    <p id="korb-summe"></p>
+    <ul id="korb-hinweise" class="klein"></ul>
+    <p>Lieferslot wählen und bestellen in der REWE App oder auf rewe.de.</p>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

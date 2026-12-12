@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rezept-Warenkorb</title>
+<meta name="claude:search" content="Ein Werkzeug, das Rezeptfotos mit Claude liest und daraus eine Einkaufsliste macht. Man lädt ein oder mehrere Fotos hoch, rechnet auf die gewünschten Portionen um, hakt Vorräte ab und kopiert die Liste für eine Browser-Erweiterung oder sucht jede Zutat im Online-Supermarkt. Dunkler Auberginen-Kopf mit gelbem Fotofeld, darunter die Zutaten als Karten. Auch Einkaufslisten-Generator oder Rezept-Scanner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170d17);--ink:light-dark(#1d121c,#f4eef3);--mute:light-dark(#6b5d69,#b9a9b6);--top:#3b1f3a;--topink:#fbf3fa;--gelb:#f2b705;--gelbink:#2a1a00;--linie:light-dark(#e7dfe6,#3a2a39);--karte:light-dark(#fff,#211520);--aus:light-dark(#f4f0f3,#1c121b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1000px;margin:0 auto}
+header{background:var(--top);color:var(--topink)}
+h1{font-weight:800;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px}
+header p{margin:0 0 20px;color:#dccbd9;max-width:60ch}
+.foto{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:var(--gelb);color:var(--gelbink);border-radius:18px;padding:clamp(16px,3vw,28px)}
+.drop{display:grid;place-items:center;text-align:center;min-height:180px;border:2px dashed #7a5a00;border-radius:14px;padding:18px;cursor:pointer;font-weight:600;font-size:18px}
+.drop:focus-within{outline:3px solid var(--top);outline-offset:2px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop small{display:block;font-weight:400;font-size:15px;margin-top:4px}
+.vorschau{display:flex;gap:8px;flex-wrap:wrap}
+.vorschau img{height:72px;width:72px;object-fit:cover;border-radius:8px;border:2px solid #fff8}
+.reihe{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label.feld{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
+input[type=number],input[type=text],textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}
+.foto input[type=number]{width:9rem;border-color:#7a5a00;background:#fffbe9;color:#2a1a00}
+button{font:inherit;font-weight:700;font-size:16px;min-height:44px;padding:10px 18px;border-radius:12px;border:0;background:var(--top);color:var(--topink);cursor:pointer}
+button.zwei{background:transparent;color:var(--ink);border:1px solid var(--linie)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
+#status{min-height:1.5em;margin:0;font-weight:600}
+.fehler{color:light-dark(#a3122a,#ff8a9a)}
+h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 4px}
+.unter{color:var(--mute);margin:0 0 16px}
+ul.liste{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.z{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;background:var(--karte);border:1px solid var(--linie);border-radius:14px;padding:12px 14px}
+.z.aus{background:var(--aus);opacity:.65}
+.z input[type=checkbox]{width:24px;height:24px;margin:2px 0 0;accent-color:var(--top)}
+.z .n{font-weight:700;font-size:17px}
+.z .m{color:var(--mute);font-size:15px}
+.z a{grid-column:2;justify-self:start;color:var(--ink);font-weight:600;font-size:15px;padding:6px 0}
+.z .tag{display:inline-block;font-size:13px;background:var(--gelb);color:var(--gelbink);border-radius:6px;padding:0 6px;margin-left:6px;font-weight:600}
+.aktion{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:center}
+#kopie{width:100%;min-height:120px;margin-top:12px;font-size:13px}
+details{margin-top:28px;border-top:1px solid var(--linie);padding-top:16px}
+summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.verlauf{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.leer{color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){button{transition:transform .1s}button:active{transform:scale(.98)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="in">
+    <h1>Rezept-Warenkorb</h1>
+    <p>Rezept fotografieren, Claude liest die Zutaten, du prüfst die Liste und schickst sie in den REWE-Warenkorb.</p>
+    <form class="foto" id="form">
+      <label class="drop" id="drop">
+        <input id="fotos" type="file" accept="image/*" multiple>
+        <span>Foto aufnehmen oder auswählen<small>bis zu 4 Bilder, z. B. Vorder- und Rückseite</small></span>
+      </label>
+      <div class="vorschau" id="vorschau"></div>
+      <div class="reihe">
+        <label class="feld">Portionen <input id="portionen" type="number" min="1" max="50" placeholder="wie im Rezept"></label>
+        <button id="lesen" type="submit" disabled>Rezept lesen</button>
+      </div>
+      <p id="status"></p>
+    </form>
+  </div>
+</header>
+
+<main class="band">
+  <div class="in">
+    <section id="ergebnis">
+      <h2 id="titel">Noch kein Rezept</h2>
+      <p class="unter" id="info">Nach dem Lesen stehen hier die Zutaten. Vorräte wie Salz und Öl sind schon abgehakt.</p>
+      <ul class="liste" id="liste"></ul>
+      <div class="aktion" id="aktion" hidden>
+        <button id="kopieren" type="button">Für Warenkorb kopieren</button>
+        <span id="kopiert" class="unter" style="margin:0"></span>
+      </div>
+      <textarea id="kopie" readonly hidden aria-label="Liste zum Kopieren"></textarea>
+      <p class="unter" id="weiter" hidden>Dann in Firefox die Erweiterung Rezept-Warenkorb öffnen und <b>Liste einfügen</b> tippen. Oder jede Zutat über den Link einzeln bei REWE suchen.</p>
+    </section>
+
+    <details id="verlauf-box">
+      <summary>Zuletzt gelesen</summary>
+      <div class="verlauf" id="verlauf"><span class="leer">Noch nichts gespeichert.</span></div>
+    </details>
+
+    <details>
+      <summary>Vorrat bearbeiten</summary>
+      <p class="unter">Diese Zutaten sind meist im Haus und werden nicht zum Kaufen angehakt. Mit Komma trennen.</p>
+      <textarea id="vorrat" rows="3" style="width:100%"></textarea>
+      <div class="aktion"><button id="vorrat-speichern" type="button" class="zwei">Vorrat speichern</button><span id="vorrat-info" class="unter" style="margin:0"></span></div>
+    </details>
+  </div>
+</main>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const STANDARD_VORRAT = ["essig", "muskat", "öl", "paprikapulver", "pfeffer", "salz", "wasser", "zucker"];
+let vorrat = [...STANDARD_VORRAT];
+let fotos = [];
+let rezept = null; // {titel, portionen, zutaten:[{name,menge,einheit,originaltext,notiz}]}
+let zeilen = [];   // {name,menge,einheit,notiz,kaufen}
+let db = null, uid = null;
+
+const EINHEITEN = { kg: ["g", 1000], g: ["g", 1], l: ["ml", 1000], cl: ["ml", 10], dl: ["ml", 100], ml: ["ml", 1], el: ["EL", 1], tl: ["TL", 1], stk: ["Stück", 1], "stück": ["Stück", 1] };
+function normalisiere(menge, einheit) {
+  if (!einheit) return [menge, einheit];
+  const e = EINHEITEN[einheit.trim().toLowerCase().replace(/\.$/, "")];
+  if (!e) return [menge, einheit];
+  return [menge == null ? null : menge * e[1], e[0]];
+}
+function skaliere(menge, f) {
+  if (menge == null) return null;
+  const x = menge * f;
+  return x >= 10 ? Math.round(x) : Math.round(x * 100) / 100;
+}
+function istVorrat(name) {
+  const woerter = name.toLowerCase().split(/[\s,/-]+/);
+  return vorrat.some((v) => woerter.some((w) => w === v || w.endsWith(v)));
+}
+const zahl = (x) => x.toLocaleString("de-DE");
+const reweLink = (name) => "https://www.rewe.de/shop/productList?term=" + encodeURIComponent(name);
+
+function status(text, fehler = false) {
+  $("status").textContent = text;
+  $("status").className = fehler ? "fehler" : "";
+}
+
+// ---------- Fotos ----------
+async function verkleinern(datei) {
+  const bild = await createImageBitmap(datei);
+  const s = Math.min(1, 1568 / Math.max(bild.width, bild.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bild.width * s);
+  c.height = Math.round(bild.height * s);
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+}
+
+$("fotos").addEventListener("change", async (ev) => {
+  const dateien = [...ev.target.files].slice(0, 4);
+  status(dateien.length ? "Bereite Fotos vor …" : "");
+  try {
+    fotos = await Promise.all(dateien.map(verkleinern));
+  } catch {
+    fotos = [];
+    return status("Ein Foto lässt sich nicht öffnen. Bitte JPEG oder PNG nehmen.", true);
+  }
+  $("vorschau").replaceChildren(...fotos.map((b) => {
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(b);
+    img.alt = "Rezeptfoto";
+    return img;
+  }));
+  $("lesen").disabled = !fotos.length;
+  status(fotos.length ? `${fotos.length} Foto${fotos.length > 1 ? "s" : ""} bereit.` : "");
+});
+
+// ---------- Claude ----------
+const ANWEISUNG = `Du liest Rezepte von Fotos (Kochbuch, Zeitschrift, Handschrift, Bildschirmfoto) und gibst die Zutatenliste für einen Online-Einkauf in einem deutschen Supermarkt zurück.
+Regeln: Jede Zutat genau einmal; kommt eine Zutat in mehreren Teilrezepten vor, fasse sie zusammen und addiere die Mengen bei gleicher Einheit. Rechne nicht auf andere Portionen um. Erfinde keine Zutaten; ist eine Zeile unleserlich, nimm deine beste Lesart und schreib "unsicher gelesen" in die Notiz. "Salz & Pfeffer" sind zwei Zutaten. Zeigen die Fotos kein Rezept, gib eine leere Zutatenliste zurück.
+Antworte nur mit JSON in genau dieser Form:
+{"titel": string|null, "portionen": integer|null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Hackfleisch gemischt, Zwiebel", "menge": number|null (Brüche als Dezimalzahl, null bei 'etwas'), "einheit": "g, kg, ml, l, EL, TL, Stück, Bund, Dose, Prise, Zehe, Knolle …" oder null, "originaltext": "Zeile wie im Rezept", "notiz": "z. B. gehackt, optional, alternativ Thymian" oder null}]}`;
+
+let sample = null;
+const nutze = (n) => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null));
+nutze("sample").then((s) => { sample = s; if (!s) status("Claude ist in dieser Ansicht nicht verfügbar. Öffne die Seite in der Claude-App oder auf claude.ai.", true); });
+
+$("form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!fotos.length) return;
+  if (!sample) return status("Claude ist hier nicht verfügbar. Öffne die Seite in der Claude-App oder auf claude.ai.", true);
+  $("lesen").disabled = true;
+  status("Claude liest das Rezept …");
+  try {
+    const opts = { images: fotos, model: "claude-sonnet-5-5", modelTier: "quick", effort: "low", cache: false };
+    const daten = await sample.json(ANWEISUNG + "\n\nLies die Zutaten aus diesem Rezept.", opts);
+    if (!daten || !Array.isArray(daten.zutaten)) throw { message: "Die Antwort hatte nicht die erwartete Form." };
+    rezept = daten;
+    aufbereiten();
+    status(daten.zutaten.length ? "Fertig. Bitte die Liste prüfen." : "Auf den Fotos wurde kein Rezept erkannt.", !daten.zutaten.length);
+    speichereRezept();
+  } catch (e) {
+    const t = e && e.code === "rate_limited" ? "Gerade zu viele Anfragen. Bitte gleich nochmal versuchen."
+      : e && e.code === "not_granted" ? "Claude-Zugriff wurde nicht erlaubt."
+      : "Lesen fehlgeschlagen: " + ((e && e.message) || "unbekannter Fehler");
+    status(t, true);
+  } finally {
+    $("lesen").disabled = !fotos.length;
+  }
+});
+
+// ---------- Liste ----------
+function aufbereiten() {
+  const ziel = parseInt($("portionen").value, 10);
+  const f = ziel && rezept.portionen ? ziel / rezept.portionen : 1;
+  zeilen = rezept.zutaten.map((z) => {
+    const [m, e] = normalisiere(z.menge, z.einheit);
+    return { name: z.name, menge: skaliere(m, f), einheit: e, notiz: z.notiz, kaufen: !istVorrat(z.name) };
+  });
+  const p = ziel || rezept.portionen;
+  $("titel").textContent = rezept.titel || "Rezept";
+  $("info").textContent = (p ? `${p} Portionen` : "Portionen nicht angegeben") + (f !== 1 ? ` · Mengen ×${zahl(Math.round(f * 100) / 100)} umgerechnet` : "") + ` · ${zeilen.length} Zutaten`;
+  zeigen();
+}
+
+$("portionen").addEventListener("change", () => { if (rezept) aufbereiten(); });
+
+function zeigen() {
+  $("liste").replaceChildren(...zeilen.map((z, i) => {
+    const li = document.createElement("li");
+    li.className = "z" + (z.kaufen ? "" : " aus");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = z.kaufen;
+    cb.id = "z" + i;
+    cb.setAttribute("aria-label", "Kaufen: " + z.name);
+    cb.addEventListener("change", () => { z.kaufen = cb.checked; li.classList.toggle("aus", !z.kaufen); });
+    const text = document.createElement("label");
+    text.htmlFor = cb.id;
+    const n = document.createElement("div");
+    n.className = "n";
+    n.textContent = z.name;
+    if (!z.kaufen) {
+      const t = document.createElement("span");
+      t.className = "tag";
+      t.textContent = "Vorrat";
+      n.append(t);
+    }
+    const m = document.createElement("div");
+    m.className = "m";
+    m.textContent = [z.menge != null ? `${zahl(z.menge)} ${z.einheit || ""}`.trim() : "", z.notiz].filter(Boolean).join(" · ") || "ohne Mengenangabe";
+    text.append(n, m);
+    const a = document.createElement("a");
+    a.href = reweLink(z.name);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "Bei REWE suchen ↗";
+    li.append(cb, text, a);
+    return li;
+  }));
+  $("aktion").hidden = !zeilen.length;
+  $("kopie").hidden = true;
+  $("weiter").hidden = true;
+  $("kopiert").textContent = "";
+}
+
+$("kopieren").addEventListener("click", async () => {
+  const kaufen = zeilen.filter((z) => z.kaufen);
+  if (!kaufen.length) return ($("kopiert").textContent = "Nichts zum Kaufen angehakt.");
+  const text = JSON.stringify({ rezeptWarenkorb: 1, titel: rezept.titel, zutaten: kaufen.map(({ name, menge, einheit, notiz }) => ({ name, menge, einheit, notiz })) });
+  $("kopie").value = text;
+  // In der Android-App RezeptFresh: Liste direkt übergeben
+  try {
+    if (window.RezeptApp && window.RezeptApp.liste(text)) {
+      $("kopiert").textContent = `${kaufen.length} Zutaten an die App übergeben.`;
+      return;
+    }
+  } catch {}
+  $("weiter").hidden = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    $("kopiert").textContent = `${kaufen.length} Zutaten kopiert.`;
+  } catch {
+    $("kopie").hidden = false;
+    $("kopie").select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    $("kopiert").textContent = ok ? `${kaufen.length} Zutaten kopiert.` : "Automatisch kopieren ging nicht: Text unten markieren und kopieren.";
+  }
+});
+
+// ---------- Speichern (Vorrat, Verlauf) ----------
+function vorratZeigen() { $("vorrat").value = vorrat.join(", "); }
+vorratZeigen();
+
+async function speichereRezept() {
+  if (!db || !uid || !rezept) return;
+  try {
+    const zeit = Date.now();
+    await db.doc(`data/users/${uid}/lists/rezepte/r${zeit}`).set({ zeit, rezept });
+    ladeVerlauf();
+  } catch {}
+}
+
+async function ladeVerlauf() {
+  try {
+    const snap = await db.collection(`data/users/${uid}/lists/rezepte`).orderBy("zeit", "desc").limit(8).get();
+    if (!snap.docs.length) return;
+    $("verlauf").replaceChildren(...snap.docs.map((d) => {
+      const r = d.data().rezept;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "zwei";
+      b.textContent = (r.titel || "Rezept") + " · " + new Date(d.data().zeit).toLocaleDateString("de-DE");
+      b.addEventListener("click", () => { rezept = JSON.parse(JSON.stringify(r)); aufbereiten(); status("Aus dem Verlauf geladen."); $("ergebnis").scrollIntoView(); });
+      return b;
+    }));
+  } catch {}
+}
+
+$("vorrat-speichern").addEventListener("click", async () => {
+  vorrat = $("vorrat").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  vorratZeigen();
+  if (rezept) aufbereiten();
+  if (!db || !uid) return ($("vorrat-info").textContent = "Gilt bis zum Neuladen (Speichern hier nicht verfügbar).");
+  try {
+    await db.doc(`data/users/${uid}/vorrat`).set({ liste: vorrat });
+    $("vorrat-info").textContent = "Gespeichert.";
+  } catch {
+    $("vorrat-info").textContent = "Speichern fehlgeschlagen.";
+  }
+});
+
+Promise.all([nutze("db"), nutze("user")]).then(async ([d, u]) => {
+  if (!d || !u) return;
+  try {
+    uid = await u.id();
+    db = d;
+    const snap = await db.doc(`data/users/${uid}/vorrat`).get();
+    if (snap.exists && Array.isArray(snap.data().liste)) { vorrat = [...snap.data().liste]; vorratZeigen(); if (rezept) aufbereiten(); }
+    ladeVerlauf();
+  } catch {}
+});
+}
+</script>
+</body>
+</html>

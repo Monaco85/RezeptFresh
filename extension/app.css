@@ -1,0 +1,42 @@
+body { font: 15px/1.4 system-ui, sans-serif; max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; color: #222; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+h1 { color: #cc071e; margin: 0 0 1rem; }
+form, details { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: end; }
+details[open] { padding: .5rem; border: 1px solid #ddd; border-radius: 6px; }
+label { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+button { background: #cc071e; color: #fff; border: 0; border-radius: 6px; padding: .5rem 1rem; font-size: 1rem; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0 .5rem; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eee; vertical-align: middle; }
+td select { max-width: 460px; width: 100%; }
+td input[type=number] { width: 4rem; }
+tr.aus td:not(:first-child) { opacity: .45; }
+.klein { font-size: .85rem; color: #555; }
+.hinweis { background: #fff4d6; border: 1px solid #e8c45a; padding: .6rem .8rem; border-radius: 6px; margin: .5rem 0; }
+.fehler { background: #fde2e2; border-color: #e27c7c; }
+#status { min-height: 1.4em; color: #555; }
+
+#einfuegen-box { display: flex; flex-direction: column; gap: .5rem; margin: .5rem 0 1rem; }
+#einfuegen-box textarea { font: inherit; font-size: 16px; width: 100%; padding: .5rem; border: 1px solid #ccc; border-radius: 6px; }
+.knoepfe { display: flex; gap: .75rem; flex-wrap: wrap; }
+button.zwei { background: #fff; color: #cc071e; border: 1px solid #cc071e; }
+#foto-box { margin-bottom: 1rem; }
+
+/* Handy: Tabelle als Karten */
+@media (max-width: 700px) {
+  body { margin: .75rem auto; font-size: 16px; }
+  header { flex-direction: column; gap: 0; }
+  form label, form button, details label, details button { width: 100%; }
+  input, select, button { font-size: 16px; }
+  thead { display: none; }
+  table, tbody, tfoot, tr, td { display: block; width: 100%; }
+  tbody tr { border: 1px solid #ddd; border-radius: 8px; margin-bottom: .6rem; padding: .4rem .5rem; position: relative; }
+  tbody td { border: 0; padding: .2rem 0; }
+  tbody td:first-child { position: absolute; right: .6rem; top: .5rem; width: auto; }
+  tbody td:first-child input { transform: scale(1.5); }
+  tbody td:nth-child(2) { font-weight: 600; padding-right: 2.5rem; }
+  tbody td:nth-child(5)::before { content: "Packungen: "; }
+  td select { max-width: none; }
+  tfoot td { border: 0; font-weight: 600; display: inline; }
+  #in-warenkorb { width: 100%; padding: .8rem; }
+}

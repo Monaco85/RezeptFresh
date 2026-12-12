@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "RezeptFresh",
+  "version": "0.3.0",
+  "description": "Rezeptfoto lesen und die Zutaten in den eigenen REWE-Warenkorb legen. Bestellen bleibt manuell.",
+  "action": {
+    "default_title": "Rezept-Warenkorb öffnen"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "permissions": [
+    "scripting",
+    "storage",
+    "clipboardRead"
+  ],
+  "host_permissions": [
+    "https://www.rewe.de/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "rezept-warenkorb@lokal",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "128.0"
+    }
+  }
+}
