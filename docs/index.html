@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RezeptFresh – vom Rezeptfoto in den Warenkorb</title>
+<meta name="description" content="Rezept fotografieren, Claude liest die Zutaten, die passenden Produkte landen in deinem eigenen REWE-Warenkorb. Android-App, kostenlos und quelloffen.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%233b1f3a'/%3E%3Cpath d='M24 44h60l-7 34a6 6 0 0 1-6 5H37a6 6 0 0 1-6-5z' fill='%23f2b705'/%3E%3Cpath d='M38 44l10-18M70 44L60 26' stroke='%23f2b705' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<style>
+:root {
+  --aub: #3b1f3a; --aub-2: #52304f; --gelb: #f2b705; --gelb-2: #ffd34d; --gruen: #3f8f3a;
+  --bg: light-dark(#fbf7f2, #140c13); --karte: light-dark(#ffffff, #211520); --ink: light-dark(#1d121c, #f4eef3);
+  --mute: light-dark(#6b5d69, #b9a9b6); --linie: light-dark(#e9e0e7, #3a2a39); --weich: light-dark(#f3ebf1, #2a1b29);
+  --r: 18px; --max: 1120px;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: inherit; }
+img, svg { display: block; }
+.wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+h1, h2, h3 { line-height: 1.1; margin: 0 0 .5em; letter-spacing: -.02em; }
+h2 { font-size: clamp(30px, 4.4vw, 46px); }
+h3 { font-size: 20px; }
+p { margin: 0 0 1em; }
+.eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gelb); margin-bottom: 10px; }
+section { padding: 88px 0; }
+.mute { color: var(--mute); }
+
+/* Navigation */
+header.nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--aub) 94%, transparent); backdrop-filter: blur(8px); color: #fff; }
+header.nav .wrap { display: flex; align-items: center; gap: 22px; min-height: 60px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; text-decoration: none; margin-right: auto; }
+.logo svg { width: 32px; height: 32px; }
+header.nav nav { display: flex; gap: 20px; font-weight: 600; font-size: 15px; }
+header.nav nav a { text-decoration: none; opacity: .85; }
+header.nav nav a:hover { opacity: 1; }
+@media (max-width: 700px) { header.nav nav a:not(.gh) { display: none; } }
+
+/* Hero */
+.hero { background: var(--aub); color: #fbf3fa; padding: 56px 0 96px; overflow: hidden; }
+.hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+@media (max-width: 880px) { .hero .wrap { grid-template-columns: 1fr; } }
+.pille { display: inline-flex; gap: 8px; align-items: center; border: 1px solid #ffffff40; border-radius: 999px; padding: 5px 14px; font-size: 14px; font-weight: 600; margin-bottom: 22px; }
+.pille b { color: var(--gelb); }
+.hero h1 { font-size: clamp(42px, 7vw, 76px); margin-bottom: 20px; }
+.hero h1 em { font-style: normal; color: var(--gelb); }
+.hero .lead { font-size: 19px; color: #e5d6e2; max-width: 34em; }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0; }
+.knopf { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 24px; border-radius: 14px; font-weight: 800; text-decoration: none; border: 2px solid transparent; }
+.knopf.voll { background: var(--gelb); color: #2a1a00; }
+.knopf.voll:hover { background: var(--gelb-2); }
+.knopf.rand { border-color: #ffffff66; color: #fff; }
+.knopf.rand:hover { border-color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px 22px; list-style: none; padding: 0; margin: 0; font-weight: 600; font-size: 15px; color: #e5d6e2; }
+.chips li::before { content: "✓"; color: var(--gelb); margin-right: 8px; font-weight: 900; }
+
+/* Handy-Attrappe */
+.handy { width: min(330px, 100%); margin: 0 auto; background: #120a11; border-radius: 42px; padding: 12px; box-shadow: 0 30px 80px #00000070, 0 0 0 2px #ffffff18 inset; transform: rotate(2.5deg); }
+.schirm { background: #fbf7f2; color: #1d121c; border-radius: 32px; overflow: hidden; display: flex; flex-direction: column; height: 600px; }
+.schirm .kopf { background: var(--aub); color: #fff; padding: 22px 18px 14px; }
+.schirm .kopf b { font-size: 22px; display: block; }
+.schirm .kopf span { font-size: 12px; color: #dccbd9; }
+.schirm .inhalt { flex: 1; padding: 12px; display: grid; gap: 9px; align-content: start; overflow: hidden; }
+.mini { background: #fff; border: 1px solid #e9e0e7; border-radius: 14px; padding: 9px 11px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; }
+.mini b { font-size: 14px; }
+.mini .p { color: #6b5d69; font-size: 12px; }
+.mini .preis { font-weight: 800; align-self: center; grid-row: 1 / span 2; grid-column: 2; }
+.marke { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #efe7ee; margin-right: 4px; }
+.marke.bio { background: #dff1d8; color: #1f4a1b; }
+.marke.angebot { background: var(--gelb); color: #2a1a00; }
+.marke.vegan { background: #dff1d8; color: #1f4a1b; }
+.marke.haus { background: #efe7ee; color: #3b1f3a; }
+.schirm .los { margin: 4px 0 0; background: var(--aub); color: #fff; text-align: center; font-weight: 800; border-radius: 12px; padding: 12px; font-size: 14px; }
+.schirm .reiter { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--aub); color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
+.schirm .reiter span { padding: 14px 0; opacity: .6; }
+.schirm .reiter span.an { opacity: 1; box-shadow: inset 0 3px 0 var(--gelb); }
+.blase { position: absolute; background: var(--gelb); color: #2a1a00; font-weight: 800; padding: 8px 14px; border-radius: 16px 16px 16px 4px; transform: rotate(-6deg); box-shadow: 0 10px 24px #0004; }
+.buehne { position: relative; }
+.buehne .blase { left: -18px; top: 330px; z-index: 2; }
+@media (max-width: 880px) { .buehne .blase { left: 6%; } }
+
+/* Ablauf */
+.ablauf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+@media (max-width: 820px) { .ablauf { grid-template-columns: 1fr; } }
+.schritt { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--r); padding: 26px; position: relative; }
+.schritt .icon { font-size: 34px; margin-bottom: 10px; }
+.schritt .nr { position: absolute; top: 18px; right: 20px; font-weight: 900; font-size: 44px; color: var(--weich); line-height: 1; }
+
+/* Demo */
+.demo { background: var(--weich); }
+.demo-box { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+@media (max-width: 860px) { .demo-box { grid-template-columns: 1fr; } }
+.panel { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--r); padding: 22px; }
+.panel h3 { margin-bottom: 14px; }
+.schalter { display: flex; flex-wrap: wrap; gap: 8px; }
+.schalter label { cursor: pointer; }
+.schalter input { position: absolute; opacity: 0; pointer-events: none; }
+.schalter span { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--linie); font-weight: 700; font-size: 15px; user-select: none; }
+.schalter input:checked + span { background: var(--aub); border-color: var(--aub); color: #fff; }
+.schalter input:focus-visible + span { outline: 3px solid var(--gelb); outline-offset: 2px; }
+.zutatenliste { margin: 18px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.zutatenliste li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--linie); }
+.zutatenliste li span:last-child { color: var(--mute); }
+#korb { display: grid; gap: 10px; }
+.zeile { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; padding: 12px 16px; transition: transform .25s; }
+.zeile .z { font-size: 13px; color: var(--mute); font-weight: 600; }
+.zeile .t { font-weight: 700; }
+.zeile .pr { font-weight: 800; font-size: 18px; grid-row: 1 / span 3; grid-column: 2; text-align: right; }
+.zeile .pr small { display: block; font-size: 12px; color: var(--mute); font-weight: 600; }
+.zeile.neu { animation: pop .45s ease; }
+@keyframes pop { 0% { transform: scale(.97); background: color-mix(in srgb, var(--gelb) 25%, var(--karte)); } 100% { transform: none; } }
+.summe { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font-size: 18px; font-weight: 800; }
+.klein { font-size: 13px; color: var(--mute); }
+
+/* Funktionen */
+.raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+@media (max-width: 900px) { .raster { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .raster { grid-template-columns: 1fr; } }
+.funktion { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--r); padding: 24px; }
+.funktion .icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--weich); font-size: 24px; margin-bottom: 14px; }
+.funktion p { color: var(--mute); margin: 0; font-size: 16px; }
+
+/* Installieren */
+.install { background: var(--aub); color: #fbf3fa; }
+.install .mute { color: #dccbd9; }
+.liste { list-style: none; padding: 0; margin: 36px 0 0; display: grid; gap: 16px; counter-reset: n; }
+.liste > li { counter-increment: n; display: grid; grid-template-columns: 56px 1fr; gap: 18px; background: #ffffff0d; border: 1px solid #ffffff1f; border-radius: var(--r); padding: 22px; }
+.liste > li::before { content: counter(n); width: 48px; height: 48px; border-radius: 50%; background: var(--gelb); color: #2a1a00; display: grid; place-items: center; font-weight: 900; font-size: 22px; }
+.liste h3 { margin-bottom: 6px; }
+.liste p { color: #e5d6e2; margin-bottom: .5em; }
+.liste p:last-child { margin-bottom: 0; }
+.tipp { display: inline-block; background: #ffffff14; border-left: 3px solid var(--gelb); padding: 8px 12px; border-radius: 6px; font-size: 15px; color: #fbf3fa; }
+.install a { color: var(--gelb); }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; background: var(--weich); padding: 1px 6px; border-radius: 6px; }
+.install code { background: #ffffff1a; }
+pre { background: #120a11; color: #f4eef3; padding: 16px 18px; border-radius: 12px; overflow-x: auto; font-size: 14px; line-height: 1.6; margin: 0 0 1em; }
+pre code { background: none; padding: 0; }
+
+/* Bastler */
+.zwei-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 860px) { .zwei-spalten { grid-template-columns: 1fr; } }
+
+/* FAQ */
+details.faq { background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; margin-bottom: 10px; }
+details.faq summary { cursor: pointer; padding: 18px 22px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+details.faq summary::after { content: "+"; font-size: 24px; line-height: 1; color: var(--mute); }
+details.faq[open] summary::after { content: "–"; }
+details.faq div { padding: 0 22px 18px; color: var(--mute); }
+
+footer { padding: 40px 0 60px; color: var(--mute); font-size: 14px; border-top: 1px solid var(--linie); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: space-between; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .handy { transform: none; } }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="RezeptFresh, nach oben">
+      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#52304f"/><path d="M24 44h60l-7 34a6 6 0 0 1-6 5H37a6 6 0 0 1-6-5z" fill="#f2b705"/><path d="M38 44l10-18M70 44L60 26" stroke="#f2b705" stroke-width="6" fill="none"/></svg>
+      RezeptFresh
+    </a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#so-gehts">So geht's</a>
+      <a href="#demo">Demo</a>
+      <a href="#installieren">Installieren</a>
+      <a href="#faq">FAQ</a>
+      <a class="gh" href="https://github.com/Monaco85/RezeptFresh" aria-label="RezeptFresh auf GitHub">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="pille">Android-App · <b>kostenlos</b> &amp; quelloffen</div>
+      <h1>Vom Rezeptfoto <em>in den Warenkorb.</em></h1>
+      <p class="lead">Rezept abfotografieren, Claude liest die Zutaten, RezeptFresh sucht die passenden Produkte und legt sie in <strong>deinen eigenen REWE-Warenkorb</strong>. Lieferzeit wählen und bestellen machst du wie immer selbst.</p>
+      <div class="knoepfe">
+        <a class="knopf voll" href="https://github.com/Monaco85/RezeptFresh/releases/latest">App laden ↓</a>
+        <a class="knopf rand" href="#installieren">In 5 Minuten startklar</a>
+      </div>
+      <ul class="chips" aria-label="Eigenschaften">
+        <li>Ohne API-Schlüssel</li>
+        <li>Dein Konto, dein Korb</li>
+        <li>Bestellt nie von allein</li>
+      </ul>
+    </div>
+    <div class="buehne" aria-hidden="true">
+      <div class="blase">Zack, im Korb!</div>
+      <div class="handy">
+        <div class="schirm">
+          <div class="kopf"><b>RezeptFresh</b><span>Ofengemüse mit Feta · 4 Portionen</span></div>
+          <div class="inhalt">
+            <div class="mini"><b>Hokkaido-Kürbis</b><span class="preis">1,99 €</span><span class="p"><span class="marke bio">Bio</span><span class="marke haus">Hausmarke</span></span></div>
+            <div class="mini"><b>Rote Zwiebeln 500 g</b><span class="preis">1,29 €</span><span class="p">1 Packung</span></div>
+            <div class="mini"><b>Feta 200 g</b><span class="preis">4,98 €</span><span class="p"><span class="marke angebot">Angebot</span>2 Packungen</span></div>
+            <div class="mini"><b>Kichererbsen 400 g</b><span class="preis">0,89 €</span><span class="p"><span class="marke vegan">Vegan</span></span></div>
+            <div class="mini"><b>Olivenöl</b><span class="preis">–</span><span class="p">im Vorrat, nicht gekauft</span></div>
+            <div class="los">In den Warenkorb · 9,15 €</div>
+          </div>
+          <div class="reiter"><span>Rezept</span><span class="an">Liste</span><span>REWE</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="so-gehts">
+  <div class="wrap">
+    <div class="eyebrow">So geht's</div>
+    <h2>Drei Reiter, ein Einkauf.</h2>
+    <p class="mute" style="max-width:40em">Die App hat unten drei Reiter. Du arbeitest sie einfach von links nach rechts ab.</p>
+    <div class="ablauf">
+      <div class="schritt"><span class="nr">1</span><div class="icon">📸</div><h3>Rezept</h3><p class="mute">Foto aus Kochbuch, Zeitschrift oder Omas Zettel. Claude liest Zutaten und Mengen, rechnet auf deine Portionen um und lässt weg, was du im Vorrat hast.</p></div>
+      <div class="schritt"><span class="nr">2</span><div class="icon">🧺</div><h3>Liste</h3><p class="mute">Für jede Zutat sucht RezeptFresh passende Produkte, rechnet die Packungen aus und zeigt den Preis. Bio, vegan oder Angebot? Ein Häkchen, schon sortiert.</p></div>
+      <div class="schritt"><span class="nr">3</span><div class="icon">🛒</div><h3>REWE</h3><p class="mute">Das ist rewe.de mit deinem Login. Dorthin wandert der Einkauf. Lieferzeit und Bestellung erledigst du dort oder in der REWE App.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="demo" id="demo">
+  <div class="wrap">
+    <div class="eyebrow">Gleich hier ausprobieren</div>
+    <h2>Was landet im Korb?</h2>
+    <p class="mute" style="max-width:42em">Klick die Vorlieben an und schau, wie RezeptFresh die Vorauswahl ändert. Die Produkte und Preise hier sind ausgedacht; in der App kommen sie live aus deinem Markt.</p>
+    <div class="demo-box">
+      <div class="panel">
+        <h3>Bevorzugen</h3>
+        <div class="schalter" id="schalter">
+          <label><input type="checkbox" value="bio"><span>🌱 Bio</span></label>
+          <label><input type="checkbox" value="vegan"><span>🥦 Vegan</span></label>
+          <label><input type="checkbox" value="haus"><span>🏷️ Hausmarke</span></label>
+          <label><input type="checkbox" value="angebot"><span>💸 Angebot</span></label>
+        </div>
+        <ul class="zutatenliste" aria-label="Zutaten aus dem Rezept">
+          <li><span>Hokkaido-Kürbis</span><span>1 Stück</span></li>
+          <li><span>Feta</span><span>200 g</span></li>
+          <li><span>Kichererbsen</span><span>400 g</span></li>
+          <li><span>Joghurt</span><span>250 g</span></li>
+        </ul>
+        <p class="klein" style="margin:12px 0 0">Zutaten wie von Claude aus dem Foto gelesen.</p>
+      </div>
+      <div>
+        <div id="korb" aria-live="polite"></div>
+        <div class="summe"><span>Summe</span><span id="summe">–</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="funktionen">
+  <div class="wrap">
+    <div class="eyebrow">Funktionen</div>
+    <h2>Weniger tippen, schneller kochen.</h2>
+    <div class="raster">
+      <div class="funktion"><div class="icon">🤖</div><h3>Claude liest mit</h3><p>Foto aus Kochbuch, Zeitschrift oder vom Bildschirm. Mehrere Seiten auf einmal gehen auch.</p></div>
+      <div class="funktion"><div class="icon">⚖️</div><h3>Packungen statt Gramm</h3><p>500 g Hack bei 400-g-Packungen? Zwei Stück. Kleine Reste werden toleriert, damit du nicht zu viel kaufst.</p></div>
+      <div class="funktion"><div class="icon">🥫</div><h3>Vorrat kennt sie</h3><p>Salz, Öl und Gewürze hast du da. Was im Vorrat steht, wird markiert und nicht gekauft.</p></div>
+      <div class="funktion"><div class="icon">✅</div><h3>Deine Vorlieben</h3><p>Bio, Vegan, Halal, Koscher, Hausmarke, Angebot. Die App merkt sich deine Auswahl.</p></div>
+      <div class="funktion"><div class="icon">🔒</div><h3>Dein Konto bleibt bei dir</h3><p>Du loggst dich selbst bei REWE und Claude ein. Kein Server dazwischen, kein Passwort in der App.</p></div>
+      <div class="funktion"><div class="icon">🔄</div><h3>Aktualisiert sich selbst</h3><p>Gibt es eine neue Version, fragt die App beim Start, ob sie sie installieren soll.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="install" id="installieren">
+  <div class="wrap">
+    <div class="eyebrow">Installieren</div>
+    <h2>In fünf Minuten startklar.</h2>
+    <p class="mute" style="max-width:42em">Du brauchst ein Android-Handy, ein REWE-Konto mit Lieferservice an deiner Adresse und ein Claude-Konto. Ein iPhone geht leider nicht.</p>
+    <ol class="liste">
+      <li>
+        <div>
+          <h3>App laden</h3>
+          <p>Am Handy die <a href="https://github.com/Monaco85/RezeptFresh/releases/latest">neueste Version</a> öffnen und unter „Assets“ die Datei <code>RezeptFresh-….apk</code> antippen.</p>
+          <p>Die App kommt nicht aus dem Play Store, deshalb warnt Android einmal. Das ist normal.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Installation erlauben</h3>
+          <p>Die heruntergeladene Datei öffnen. Fragt Android nach „Apps aus unbekannten Quellen“, für deinen Browser <strong>„Aus dieser Quelle zulassen“</strong> einschalten, zurück, <strong>Installieren</strong>.</p>
+          <p><span class="tipp">Play Protect meldet sich? „Trotzdem installieren“. Die App ist nur nicht im Store registriert.</span></p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Bei REWE einloggen</h3>
+          <p>Unten auf <strong>REWE</strong> tippen und wie auf rewe.de anmelden. Dann PLZ eingeben und <strong>Lieferservice</strong> wählen. Daher weiß die App, in welchem Markt sie suchen soll.</p>
+          <p><span class="tipp">Kommt ein „Bist du ein Mensch?“-Check, löst du ihn dort einfach selbst.</span></p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Bei Claude anmelden</h3>
+          <p>Unten auf <strong>Rezept</strong> tippen. Dort öffnet sich claude.ai. Mit deiner E-Mail-Adresse anmelden und den Code aus der Mail eingeben.</p>
+          <p><span class="tipp">„Mit Google anmelden“ blockiert Google in Apps. Nimm den E-Mail-Code.</span></p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Erstes Rezept</h3>
+          <p>Im Reiter Rezept aufs Fotofeld tippen → <strong>Kamera</strong> oder <strong>Galerie</strong> → <strong>Rezept lesen</strong>. Portionen anpassen, Haken bei dem setzen, was du kaufen willst, dann <strong>Für Warenkorb kopieren</strong>.</p>
+          <p>Die Liste springt in den Reiter <strong>Liste</strong>. Produkte prüfen, Vorlieben wählen, <strong>In den Warenkorb</strong>. Fertig.</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Bestellen</h3>
+          <p>Im Reiter REWE oder in der REWE App den Warenkorb öffnen, Lieferzeit wählen, bezahlen. Das macht RezeptFresh absichtlich nicht.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="bastler">
+  <div class="wrap">
+    <div class="eyebrow">Für Bastler</div>
+    <h2>Selbst bauen.</h2>
+    <div class="zwei-spalten">
+      <div class="panel">
+        <h3>Eigene Version auf GitHub bauen</h3>
+        <p class="mute">Kein Android Studio nötig. GitHub baut und signiert die App bei jedem Push.</p>
+        <ol class="mute" style="padding-left:1.2em">
+          <li>Repo forken.</li>
+          <li>Einmal einen Signierschlüssel erzeugen (Java ist dafür nötig):</li>
+        </ol>
+<pre><code>keytool -genkeypair -keystore rezept.jks -storetype PKCS12 \
+  -alias rezept -keyalg RSA -keysize 3072 -validity 10000 \
+  -dname "CN=RezeptFresh"</code></pre>
+        <ol class="mute" start="3" style="padding-left:1.2em">
+          <li>Schlüssel als Secrets ins Repo:</li>
+        </ol>
+<pre><code>base64 -w0 rezept.jks | gh secret set KEYSTORE_BASE64
+gh secret set KEYSTORE_PASSWORD</code></pre>
+        <ol class="mute" start="4" style="padding-left:1.2em">
+          <li>In <code>MainActivity.kt</code> <code>UPDATE_REPO</code> auf dein Repo stellen und pushen. Die APK liegt danach unter Releases.</li>
+        </ol>
+        <p class="klein">Den Schlüssel gut aufheben. Mit einem neuen Schlüssel lassen sich Updates nicht über die alte App installieren.</p>
+      </div>
+      <div class="panel">
+        <h3>Wie es funktioniert</h3>
+        <p class="mute">Die App besteht aus drei Browser-Fenstern. Der Reiter Rezept zeigt ein Claude-Artefakt, das mit deinem Claude-Konto läuft und das Foto liest. Die Liste ist eine kleine eigene Seite in der App. Im Reiter REWE läuft rewe.de mit deinem Login; Suche und Warenkorb schickt die App von dort ab, genau so, wie die Seite es selbst tut, und langsam: höchstens eine Anfrage pro Sekunde.</p>
+        <p class="mute">Für den PC gibt es im Repo zusätzlich eine Chrome-Erweiterung mit kleinem Server, der Rezepte über die Claude-Code-Kommandozeile liest.</p>
+        <p class="mute" style="margin:0">Code und Tests: <a href="https://github.com/Monaco85/RezeptFresh">github.com/Monaco85/RezeptFresh</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:0">
+  <div class="wrap" style="max-width:820px">
+    <div class="eyebrow">FAQ</div>
+    <h2>Fragen &amp; Antworten</h2>
+    <details class="faq"><summary>Kostet das was?</summary><div>Die App ist kostenlos. Die Rezepterkennung läuft über dein eigenes Claude-Konto und zählt zu dessen Nutzung. Einen API-Schlüssel brauchst du nicht.</div></details>
+    <details class="faq"><summary>Bestellt die App von selbst?</summary><div>Nein. Sie legt nur Produkte in deinen Warenkorb. Lieferzeit, Bestellung und Bezahlung machst du selbst bei REWE.</div></details>
+    <details class="faq"><summary>Ist das eine App von REWE oder Anthropic?</summary><div>Nein. RezeptFresh ist ein privates Hobbyprojekt und hat mit beiden Firmen nichts zu tun. Es nutzt die Schnittstellen, die rewe.de selbst im Browser verwendet. Ändert REWE etwas, kann die App bis zum nächsten Update haken.</div></details>
+    <details class="faq"><summary>Wer sieht meine Daten?</summary><div>Niemand außer REWE und Claude, bei denen du dich ohnehin selbst anmeldest. Es gibt keinen Server von RezeptFresh, keine Tracker und keine Werbung. Deine Logins bleiben auf deinem Handy.</div></details>
+    <details class="faq"><summary>Warum nicht im Play Store?</summary><div>Für ein Hobbyprojekt unter Freunden lohnt sich das nicht. Updates bekommst du trotzdem: Die App fragt beim Start, wenn es eine neue Version gibt.</div></details>
+    <details class="faq"><summary>Gibt's das fürs iPhone?</summary><div>Leider nein. Den REWE-Warenkorb kann nur eine echte App befüllen, und iPhone-Apps außerhalb des App Store sind mühsam.</div></details>
+    <details class="faq"><summary>„REWE möchte eine Bestätigung“ – was nun?</summary><div>REWE prüft manchmal, ob ein Mensch am Werk ist. Wechsle in den Reiter REWE, löse die Prüfung und tippe danach nochmal auf „In den Warenkorb“.</div></details>
+    <details class="faq"><summary>Die App findet keinen Liefermarkt.</summary><div>Im Reiter REWE PLZ eingeben und „Lieferservice“ wählen. Oder im Reiter Liste unter „Liefermarkt und Updates“ die PLZ eintragen.</div></details>
+    <details class="faq"><summary>Wie zuverlässig sind Halal und Koscher?</summary><div>REWE kennzeichnet Bio und Vegan selbst, darauf ist Verlass. Halal und Koscher erkennt die App nur, wenn es im Produktnamen steht. Im Zweifel bitte selbst prüfen.</div></details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>RezeptFresh · Hobbyprojekt, nicht verbunden mit REWE oder Anthropic.</span>
+    <span>Inspiriert von <a href="https://marwaeck.github.io/nomnomzilla/">NomNomZilla</a> 🦖</span>
+  </div>
+</footer>
+
+<script>
+// Demo: Beispielprodukte (ausgedacht). Sortierung wie in der App: mehr passende Vorlieben zuerst, sonst Ursprungsreihenfolge.
+const ZUTATEN = [
+  { zutat: "Hokkaido-Kürbis · 1 Stück", produkte: [
+    { t: "Hokkaido-Kürbis lose", p: 179 },
+    { t: "Hausmarke Bio Hokkaido-Kürbis", p: 229, bio: 1, haus: 1, vegan: 1 },
+    { t: "Hokkaido-Kürbis", p: 149, angebot: "statt 1,99 €" },
+  ] },
+  { zutat: "Feta · 200 g", produkte: [
+    { t: "Hirtenkäse Feta-Art 200 g", p: 199 },
+    { t: "Hausmarke Feta 200 g", p: 179, haus: 1, angebot: "ab 2 St. −10 %" },
+    { t: "Bio Feta 150 g", p: 249, bio: 1, n: 2 },
+    { t: "Vegane Feta-Alternative 200 g", p: 279, vegan: 1 },
+  ] },
+  { zutat: "Kichererbsen · 400 g", produkte: [
+    { t: "Kichererbsen 400 g", p: 99, vegan: 1 },
+    { t: "Hausmarke Kichererbsen 400 g", p: 79, haus: 1, vegan: 1 },
+    { t: "Bio Kichererbsen 400 g", p: 129, bio: 1, vegan: 1 },
+  ] },
+  { zutat: "Joghurt · 250 g", produkte: [
+    { t: "Griechischer Joghurt 500 g", p: 189 },
+    { t: "Hausmarke Joghurt mild 250 g", p: 69, haus: 1 },
+    { t: "Bio Joghurt 250 g", p: 119, bio: 1, angebot: "statt 1,39 €" },
+    { t: "Soja-Joghurt natur 400 g", p: 179, vegan: 1 },
+  ] },
+];
+const euro = (c) => (c / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const vor = new Set();
+let alt = [];
+
+function zeichnen() {
+  const korb = document.getElementById("korb");
+  korb.replaceChildren();
+  let summe = 0;
+  ZUTATEN.forEach((z, i) => {
+    const sortiert = z.produkte.map((p, j) => ({ p, j, n: [...vor].filter((k) => p[k]).length })).sort((a, b) => b.n - a.n || a.j - b.j);
+    const p = sortiert[0].p;
+    const n = p.n || 1;
+    summe += p.p * n;
+    const el = document.createElement("div");
+    el.className = "zeile" + (alt[i] && alt[i] !== p ? " neu" : "");
+    const marken = [p.bio && ["bio", "Bio"], p.vegan && ["vegan", "Vegan"], p.haus && ["haus", "Hausmarke"], p.angebot && ["angebot", "Angebot " + p.angebot]].filter(Boolean);
+    el.innerHTML = `<span class="z"></span><span class="t"></span><span class="m"></span><span class="pr"></span>`;
+    el.querySelector(".z").textContent = z.zutat;
+    el.querySelector(".t").textContent = p.t;
+    const m = el.querySelector(".m");
+    marken.forEach(([k, txt]) => { const s = document.createElement("span"); s.className = "marke " + k; s.textContent = txt; m.append(s); });
+    const pr = el.querySelector(".pr");
+    pr.textContent = euro(p.p * n);
+    const kl = document.createElement("small");
+    kl.textContent = n > 1 ? `${n} Packungen` : "1 Packung";
+    pr.append(kl);
+    korb.append(el);
+    alt[i] = p;
+  });
+  document.getElementById("summe").textContent = euro(summe);
+}
+document.querySelectorAll("#schalter input").forEach((cb) => cb.addEventListener("change", () => {
+  cb.checked ? vor.add(cb.value) : vor.delete(cb.value);
+  zeichnen();
+}));
+zeichnen();
+</script>
+</body>
+</html>

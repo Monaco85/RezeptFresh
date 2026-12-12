@@ -2,6 +2,8 @@
 
 Rezept fotografieren → Claude liest die Zutaten → passende Produkte landen in **deinem eigenen REWE-Warenkorb** (Lieferservice). Lieferslot und Bestellung machst du selbst in der REWE App. Die App bestellt und bezahlt nichts.
 
+**Anleitung mit Demo:** https://monaco85.github.io/RezeptFresh/
+
 Privates Hobbyprojekt, nicht von REWE oder Anthropic. Es nutzt die Schnittstellen, die rewe.de selbst im Browser verwendet; die können sich jederzeit ändern.
 
 ## Für Freunde: App installieren
