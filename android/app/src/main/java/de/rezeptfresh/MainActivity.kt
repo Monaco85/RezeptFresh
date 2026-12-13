@@ -149,6 +149,7 @@ class MainActivity : Activity() {
                     val u = Uri.parse(url)
                     val pfad = u.path ?: "/"
                     if (u.host != "claude.ai") return
+                    if (pfad.startsWith("/artifact")) rahmenFaerben(view)
                     if (pfad.startsWith("/login") || pfad.startsWith("/magic-link") || pfad.startsWith("/verify") || pfad.startsWith("/onboarding")) {
                         warLogin = true
                     } else if (warLogin && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
@@ -264,8 +265,14 @@ class MainActivity : Activity() {
                 addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (r == Reiter.EINSTELLUNGEN) 0.6f else 1f))
             }
         }
+        // Statusleiste und Navigationsleiste in Aubergine statt Grau, helle Symbole
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#3B1F3A"))
             fitsSystemWindows = true
             addView(inhalt, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(leiste, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -430,6 +437,15 @@ class MainActivity : Activity() {
         }
     }
 
+    /** claude.ai-Rahmen ums Artefakt in den App-Farben (Hinweistext bleibt sichtbar). */
+    private fun rahmenFaerben(view: WebView) {
+        val css = "html,body,#top-edge,#hdr,#legal-notice,#host-attribution{background:#3b1f3a!important;color:#fbf3fa!important;border-color:#3b1f3a!important;box-shadow:none!important}" +
+            "#top-edge *{border-color:#5a3a58!important}#hdr button,#hdr a{color:#fbf3fa!important}" +
+            "#legal-notice,#legal-notice *{color:#dccbd9!important}#legal-notice a{color:#f2b705!important}"
+        // Konstruierte Stylesheets gehen auch mit der strengen CSP von claude.ai
+        view.evaluateJavascript("""(function(){try{if(window.__rfFarbe)return;var s=new CSSStyleSheet();s.replaceSync(${JSONObject.quote(css)});document.adoptedStyleSheets=document.adoptedStyleSheets.concat([s]);window.__rfFarbe=1}catch(e){}})()""", null)
+    }
+
     /** Was zeigt die Seite gerade? Hilft bei weißen oder schwarzen Bildschirmen. */
     private fun seiteUntersuchen(reiter: String, view: WebView) {
         view.evaluateJavascript("""(function(){try{var b=document.body;return JSON.stringify({titel:document.title,zustand:document.readyState,text:b?b.innerText.trim().length:-1,elemente:document.getElementsByTagName('*').length,iframes:document.getElementsByTagName('iframe').length,hintergrund:b?getComputedStyle(b).backgroundColor:'',anfang:b?b.innerText.trim().slice(0,120):''})}catch(e){return 'Fehler '+e}})()""") {
@@ -447,6 +463,7 @@ class MainActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String) {
             merke(reiter, "geladen: $url")
+            if (reiter == "Rezept" && url.startsWith("https://claude.ai/artifact")) rahmenFaerben(view)
             view.postDelayed({ seiteUntersuchen(reiter, view) }, 4000)
         }
 

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170d17);--ink:light-dark(#1d121c,#f4eef3);--mute:light-dark(#6b5d69,#b9a9b6);--top:#3b1f3a;--topink:#fbf3fa;--gelb:#f2b705;--gelbink:#2a1a00;--linie:light-dark(#e7dfe6,#3a2a39);--karte:light-dark(#fff,#211520);--aus:light-dark(#f4f0f3,#1c121b)}
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1e0f1d);--ink:light-dark(#1d121c,#f4eef3);--mute:light-dark(#74506f,#d3b7cf);--top:#3b1f3a;--topink:#fbf3fa;--gelb:#f2b705;--gelbink:#2a1a00;--linie:light-dark(#ecd9e8,#4a2f47);--karte:light-dark(#fff,#211520);--aus:light-dark(#fbf1f9,#24131f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -32,7 +32,8 @@ input[type=number],input[type=text],textarea{font:inherit;font-size:16px;padding
 .foto input[type=number]{width:9rem;border-color:#7a5a00;background:#fffbe9;color:#2a1a00}
 button{font:inherit;font-weight:700;font-size:16px;min-height:44px;padding:10px 18px;border-radius:12px;border:0;background:var(--top);color:var(--topink);cursor:pointer}
 button.zwei{background:transparent;color:var(--ink);border:1px solid var(--linie)}
-button:disabled{opacity:.5;cursor:default}
+button:disabled{opacity:1;cursor:default;background:#d9a404;color:#7a5a00;box-shadow:inset 0 0 0 2px #b78a00}
+.foto .fehler{color:#8a0f22}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gelb);outline-offset:2px}
 #status{min-height:1.5em;margin:0;font-weight:600}
 .fehler{color:light-dark(#a3122a,#ff8a9a)}
