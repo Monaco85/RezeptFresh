@@ -28,6 +28,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebStorage
+import android.net.http.SslError
+import android.webkit.SslErrorHandler
+import android.graphics.Bitmap
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -68,11 +72,21 @@ class MainActivity : Activity() {
     private var wartendeApk: File? = null
     private val protokoll = ArrayDeque<String>()
     @Volatile private var quelle: String? = null
+    private var logDatei: File? = null
+    private var warLogin = false
     @Volatile private var quelleZeit = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        logDatei = File(filesDir, "protokoll.txt")
+        val alt = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, ex ->
+            merke("App", "ABSTURZ: ${android.util.Log.getStackTraceString(ex).take(3000)}")
+            alt?.uncaughtException(th, ex)
+        }
+        val wv = try { WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } } catch (e: Exception) { null }
+        merke("App", "Start: RezeptFresh ${versionName()}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}, WebView $wv")
         WebView.setWebContentsDebuggingEnabled(true) // Fehlersuche per chrome://inspect
 
         val loader = WebViewAssetLoader.Builder()
@@ -89,28 +103,23 @@ class MainActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.setSupportMultipleWindows(false) // Links mit neuem Fenster bleiben hier
             settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) {
-                    merke("geladen: $url")
-                    // Nach dem Login landet claude.ai auf der Startseite: zurück zum Rezept-Artefakt
+            webViewClient = object : LogClient("Rezept") {
+                override fun seiteGewechselt(view: WebView, url: String) {
+                    // Nach dem Login landet claude.ai auf der Startseite: einmal zurück zum Rezept-Artefakt
                     val u = Uri.parse(url)
                     val pfad = u.path ?: "/"
-                    if (u.host == "claude.ai" && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
-                        merke("zurück zum Artefakt")
-                        view.loadUrl(ARTEFAKT)
+                    if (u.host != "claude.ai") return
+                    if (pfad.startsWith("/login") || pfad.startsWith("/magic-link") || pfad.startsWith("/verify") || pfad.startsWith("/onboarding")) {
+                        warLogin = true
+                    } else if (warLogin && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
+                        warLogin = false
+                        merke("Rezept", "nach Login zurück zum Artefakt")
+                        view.post { view.loadUrl(ARTEFAKT) }
                     }
                 }
 
-                override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
-                    if (req.isForMainFrame) merke("Fehler ${err.errorCode} ${err.description}: ${req.url}")
-                }
-
-                override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, res: WebResourceResponse) {
-                    merke("HTTP ${res.statusCode}: ${req.url.host}${req.url.path}")
-                }
-
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                    merke("Seite abgestürzt, lade neu")
+                    merke("Rezept", "Seite abgestürzt (crash=${detail.didCrash()}), lade neu")
                     view.post { view.loadUrl(ARTEFAKT) }
                     return true
                 }
@@ -125,7 +134,7 @@ class MainActivity : Activity() {
                     val frisch = System.currentTimeMillis() - quelleZeit < 10_000
                     val q = if (frisch) quelle else null
                     quelle = null
-                    merke("Dateiauswahl: capture=${p.isCaptureEnabled} quelle=$q")
+                    merke("Rezept", "Dateiauswahl: capture=${p.isCaptureEnabled} quelle=$q")
                     when {
                         q == "kamera" || p.isCaptureEnabled -> kameraStarten()
                         q == "galerie" -> galerieStarten(mehrere)
@@ -135,9 +144,7 @@ class MainActivity : Activity() {
                 }
 
                 override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                    if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
-                        merke("${m.messageLevel()}: ${m.message().take(300)} (${m.sourceId().substringAfterLast('/').take(60)}:${m.lineNumber()})")
-                    }
+                    konsole("Rezept", m)
                     return true
                 }
             }
@@ -148,7 +155,13 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true // Filter merken
             settings.allowFileAccess = false
             addJavascriptInterface(AppBruecke(), "Android")
-            webViewClient = object : WebViewClient() {
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    konsole("Liste", m)
+                    return true
+                }
+            }
+            webViewClient = object : LogClient("Liste") {
                 override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(req.url)
 
@@ -165,7 +178,13 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             addJavascriptInterface(ReweBruecke(), "ReweBruecke")
-            webViewClient = object : WebViewClient() {
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    konsole("REWE", m)
+                    return true
+                }
+            }
+            webViewClient = object : LogClient("REWE") {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val host = req.url.host ?: return true
                     if (host == "rewe.de" || host.endsWith(".rewe.de") || host.endsWith(".cloudflare.com")) return false
@@ -328,11 +347,77 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Kleines Fehlerprotokoll für den Reiter Rezept (Einstellungen → Protokoll). */
-    private fun merke(text: String) {
+    /** Protokoll aller Reiter: im Speicher und in protokoll.txt (überlebt Neustarts). */
+    private fun merke(reiter: String, text: String) {
+        val zeile = "${java.text.SimpleDateFormat("dd.MM. HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date())} [$reiter] $text"
+        android.util.Log.i("RezeptFresh", zeile)
         synchronized(protokoll) {
-            protokoll.addLast("${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.GERMANY).format(java.util.Date())} $text")
-            while (protokoll.size > 80) protokoll.removeFirst()
+            protokoll.addLast(zeile)
+            while (protokoll.size > 400) protokoll.removeFirst()
+            val f = logDatei ?: return
+            try {
+                if (f.length() > 400_000) f.writeText(f.readText().takeLast(200_000))
+                f.appendText(zeile + "\n")
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun protokollText(): String = synchronized(protokoll) {
+        val f = logDatei
+        if (f != null && f.exists()) f.readText().takeLast(150_000) else protokoll.joinToString("\n")
+    }
+
+    private fun konsole(reiter: String, m: ConsoleMessage) {
+        val stufe = m.messageLevel()
+        // Rezept-Seite: alles; sonst nur Warnungen und Fehler
+        if (reiter == "Rezept" || stufe == ConsoleMessage.MessageLevel.ERROR || stufe == ConsoleMessage.MessageLevel.WARNING) {
+            merke(reiter, "Konsole $stufe: ${m.message().take(400)} (${m.sourceId().substringAfterLast('/').take(60)}:${m.lineNumber()})")
+        }
+    }
+
+    /** Was zeigt die Seite gerade? Hilft bei weißen oder schwarzen Bildschirmen. */
+    private fun seiteUntersuchen(reiter: String, view: WebView) {
+        view.evaluateJavascript("""(function(){try{var b=document.body;return JSON.stringify({titel:document.title,zustand:document.readyState,text:b?b.innerText.trim().length:-1,elemente:document.getElementsByTagName('*').length,iframes:document.getElementsByTagName('iframe').length,hintergrund:b?getComputedStyle(b).backgroundColor:'',anfang:b?b.innerText.trim().slice(0,120):''})}catch(e){return 'Fehler '+e}})()""") {
+            merke(reiter, "Seite: ${view.url} → $it")
+        }
+    }
+
+    /** WebViewClient, der Seitenwechsel und Fehler ins Protokoll schreibt. */
+    private open inner class LogClient(val reiter: String) : WebViewClient() {
+        open fun seiteGewechselt(view: WebView, url: String) {}
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            merke(reiter, "lädt: $url")
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            merke(reiter, "geladen: $url")
+            view.postDelayed({ seiteUntersuchen(reiter, view) }, 4000)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            merke(reiter, "Adresse: $url")
+            seiteGewechselt(view, url)
+            view.postDelayed({ seiteUntersuchen(reiter, view) }, 4000)
+        }
+
+        override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
+            merke(reiter, "Fehler ${err.errorCode} ${err.description}${if (req.isForMainFrame) " (Hauptseite)" else ""}: ${req.url.toString().take(200)}")
+        }
+
+        override fun onReceivedHttpError(view: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+            merke(reiter, "HTTP ${res.statusCode}${if (req.isForMainFrame) " (Hauptseite)" else ""}: ${req.url.host}${req.url.path?.take(150)}")
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            merke(reiter, "SSL-Fehler ${error.primaryError}: ${error.url}")
+            handler.cancel()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            merke(reiter, "Seite abgestürzt (crash=${detail.didCrash()}), lade neu")
+            view.post { view.reload() }
+            return true
         }
     }
 
@@ -487,7 +572,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun rezeptNeuLaden() = runOnUiThread {
-            merke("neu laden")
+            merke("App", "Rezept-Seite neu laden")
             rezept.loadUrl(ARTEFAKT)
             zeige(Reiter.REZEPT)
         }
@@ -499,7 +584,40 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun protokoll(): String = synchronized(protokoll) { protokoll.joinToString("\n") }
+        fun protokoll(): String = protokollText()
+
+        @JavascriptInterface
+        fun protokollTeilen() = runOnUiThread {
+            val senden = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "RezeptFresh Protokoll")
+                putExtra(Intent.EXTRA_TEXT, protokollText().takeLast(90_000))
+            }
+            startActivity(Intent.createChooser(senden, "Protokoll teilen"))
+        }
+
+        @JavascriptInterface
+        fun protokollLeeren() {
+            synchronized(protokoll) { protokoll.clear(); logDatei?.delete() }
+            merke("App", "Protokoll geleert, Version ${versionName()}")
+        }
+
+        @JavascriptInterface
+        fun claudeAbmelden() = runOnUiThread {
+            merke("App", "Claude-Daten in der App löschen")
+            val cm = CookieManager.getInstance()
+            for (seite in listOf("https://claude.ai", "https://www.claude.ai")) {
+                cm.getCookie(seite)?.split(";")?.map { it.substringBefore("=").trim() }?.filter { it.isNotEmpty() }?.forEach { name ->
+                    cm.setCookie(seite, "$name=; Max-Age=0; Path=/")
+                    cm.setCookie(seite, "$name=; Max-Age=0; Path=/; Domain=.claude.ai")
+                }
+            }
+            cm.flush()
+            WebStorage.getInstance().deleteOrigin("https://claude.ai")
+            rezept.clearCache(false)
+            rezept.loadUrl(ARTEFAKT)
+            zeige(Reiter.REZEPT)
+        }
 
         @JavascriptInterface
         fun kopieren(text: String) = runOnUiThread {

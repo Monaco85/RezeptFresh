@@ -346,13 +346,23 @@ $("update").addEventListener("click", () => app.updateSuchen());
 $("rezept-neu").addEventListener("click", () => app.rezeptNeuLaden());
 $("rewe-neu").addEventListener("click", () => app.reweNeuLaden());
 $("protokoll-kopieren").addEventListener("click", () => app.kopieren(app.protokoll()));
+$("protokoll-teilen").addEventListener("click", () => app.protokollTeilen());
+$("protokoll-leeren").addEventListener("click", () => { app.protokollLeeren(); protokollZeigen(); });
+$("claude-abmelden").addEventListener("click", () => {
+  if (confirm("Claude-Anmeldung in der App löschen und neu anmelden?")) app.claudeAbmelden();
+});
+function protokollZeigen() {
+  const pre = $("protokoll");
+  pre.textContent = app.protokoll() || "Noch keine Einträge.";
+  pre.scrollTop = pre.scrollHeight;
+}
 $("anleitung").addEventListener("click", () => app.oeffne("https://monaco85.github.io/RezeptFresh/"));
 
 // Seiten: Liste und Einstellungen (Reiter ⚙)
 window.zeigeSeite = (seite) => {
   $("seite-liste").hidden = seite !== "liste";
   $("seite-einstellungen").hidden = seite !== "einstellungen";
-  if (seite === "einstellungen") $("protokoll").textContent = app.protokoll() || "Noch keine Einträge.";
+  if (seite === "einstellungen") protokollZeigen();
   window.scrollTo(0, 0);
 };
 
