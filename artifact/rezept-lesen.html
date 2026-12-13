@@ -27,6 +27,13 @@ header p{margin:0 0 20px;color:#dccbd9;max-width:60ch}
 .vorschau{display:flex;gap:8px;flex-wrap:wrap}
 .vorschau img{height:72px;width:72px;object-fit:cover;border-radius:8px;border:2px solid #fff8}
 .reihe{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+[hidden]{display:none!important}
+#status{color:var(--gelbink)}#status.fehler{color:#8a0f22}
+.modi{display:inline-flex;gap:4px;background:#ffffff1a;border-radius:999px;padding:4px;margin:0 0 16px}
+.modi button{min-height:38px;padding:6px 16px;border-radius:999px;background:transparent;color:var(--topink);font-size:15px}
+.modi button[aria-pressed=true]{background:var(--gelb);color:var(--gelbink)}
+#tipp{width:100%;min-height:110px;border-color:#7a5a00;background:#fffbe9;color:#2a1a00}
+.foto label.feld{color:var(--gelbink)}
 label.feld{display:flex;flex-direction:column;font-size:14px;font-weight:600;gap:4px}
 input[type=number],input[type=text],textarea{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}
 .foto input[type=number]{width:9rem;border-color:#7a5a00;background:#fffbe9;color:#2a1a00}
@@ -59,8 +66,12 @@ summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:
 <body>
 <header class="band">
   <div class="in">
-    <h1>RezeptFresh</h1>
-    <p>Rezept fotografieren, Claude liest die Zutaten, du prüfst die Liste und schickst sie in den REWE-Warenkorb.</p>
+    <h1 id="kopf">RezeptFresh</h1>
+    <p id="unterzeile">Rezept fotografieren, Claude liest die Zutaten, du prüfst die Liste und schickst sie in den REWE-Warenkorb.</p>
+    <div class="modi" id="modi" role="group" aria-label="Was lesen?">
+      <button type="button" data-modus="rezept" aria-pressed="true">Rezept</button>
+      <button type="button" data-modus="zettel" aria-pressed="false">Einkaufszettel</button>
+    </div>
     <form class="foto" id="form">
       <div class="quellen">
         <label class="drop">
@@ -75,8 +86,11 @@ summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:
       <small class="hinweis-klein">Bis zu 4 Bilder, z. B. Vorder- und Rückseite. Weitere Fotos einfach nacheinander hinzufügen.</small>
       <div class="vorschau" id="vorschau"></div>
       <button id="leeren" type="button" class="zwei leeren" hidden>Fotos entfernen</button>
+      <label class="feld" id="tipp-feld" hidden>Oder eintippen (eine Sache pro Zeile)
+        <textarea id="tipp" rows="4" placeholder="Milch&#10;6 Eier&#10;500 g Hackfleisch&#10;Bananen"></textarea>
+      </label>
       <div class="reihe">
-        <label class="feld">Portionen <input id="portionen" type="number" min="1" max="50" placeholder="wie im Rezept"></label>
+        <label class="feld" id="portionen-feld">Portionen <input id="portionen" type="number" min="1" max="50" placeholder="wie im Rezept"></label>
         <button id="lesen" type="submit" disabled>Rezept lesen</button>
       </div>
       <p id="status"></p>
@@ -120,6 +134,8 @@ let vorrat = [...STANDARD_VORRAT];
 let fotos = [];
 let rezept = null; // {titel, portionen, zutaten:[{name,menge,einheit,originaltext,notiz}]}
 let zeilen = [];   // {name,menge,einheit,notiz,kaufen}
+let modus = "rezept"; // "rezept" oder "zettel"
+const zettel = () => modus === "zettel";
 let db = null, uid = null;
 
 const EINHEITEN = { kg: ["g", 1000], g: ["g", 1], l: ["ml", 1000], cl: ["ml", 10], dl: ["ml", 100], ml: ["ml", 1], el: ["EL", 1], tl: ["TL", 1], stk: ["Stück", 1], "stück": ["Stück", 1] };
@@ -185,7 +201,7 @@ function fotosZeigen() {
     img.alt = "Rezeptfoto";
     return img;
   }));
-  $("lesen").disabled = !fotos.length;
+  lesenAktiv();
   status(fotos.length ? `${fotos.length} Foto${fotos.length > 1 ? "s" : ""} bereit.` : "");
 }
 
@@ -195,23 +211,82 @@ Regeln: Jede Zutat genau einmal; kommt eine Zutat in mehreren Teilrezepten vor, 
 Antworte nur mit JSON in genau dieser Form:
 {"titel": string|null, "portionen": integer|null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Hackfleisch gemischt, Zwiebel", "menge": number|null (Brüche als Dezimalzahl, null bei 'etwas'), "einheit": "g, kg, ml, l, EL, TL, Stück, Bund, Dose, Prise, Zehe, Knolle …" oder null, "originaltext": "Zeile wie im Rezept", "notiz": "z. B. gehackt, optional, alternativ Thymian" oder null}]}`;
 
+const ZETTEL = `Du liest Einkaufszettel (handgeschrieben, gedruckt, Notiz-App, Chat-Bildschirmfoto oder eingetippter Text) und gibst die Liste für einen Online-Einkauf in einem deutschen Supermarkt zurück.
+Regeln: Jeder Eintrag genau einmal; doppelte Einträge zusammenfassen. Mengen so übernehmen, wie sie dastehen ("2x Milch" = menge 2, einheit "Stück"; "500g Hack" = 500 g). Ohne Mengenangabe menge null. Durchgestrichene oder abgehakte Einträge weglassen. Bei einem Werbeprospekt nur angekreuzte oder eingekreiste Produkte nehmen, sonst alle. Erfinde nichts; ist ein Wort unleserlich, nimm deine beste Lesart und schreib "unsicher gelesen" in die Notiz. Marken, Sorten oder Hinweise ("laktosefrei", "die gute") kommen in die Notiz, wenn sie nicht zum Produktnamen gehören. Ist nichts Einkaufbares erkennbar, gib eine leere Liste zurück.
+Antworte nur mit JSON in genau dieser Form:
+{"titel": string|null, "portionen": null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Vollmilch, Banane", "menge": number|null, "einheit": "g, kg, ml, l, Stück, Packung, Bund, Dose, Flasche …" oder null, "originaltext": "Zeile wie auf dem Zettel", "notiz": string|null}]}`;
+
+// Eingetippter Zettel ohne Claude: einfache Zeilen-Zerlegung
+function zeilenAusText(text) {
+  return text.split(/\n|,|;/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l|stück|stk|x|packung|pck|dose|dosen|bund|flasche|flaschen)?\.?\s+(.+)$/i);
+    if (!m) return { name: s, menge: null, einheit: null, originaltext: s, notiz: null };
+    const e = (m[2] || "").toLowerCase();
+    const einheit = !e || e === "x" || e === "stk" ? "Stück" : e === "pck" ? "Packung" : e.startsWith("dose") ? "Dose" : e.startsWith("flasche") ? "Flasche" : e === "stück" ? "Stück" : e;
+    return { name: m[3], menge: parseFloat(m[1].replace(",", ".")), einheit, originaltext: s, notiz: null };
+  });
+}
+
+function lesenAktiv() {
+  $("lesen").disabled = !(fotos.length || (zettel() && $("tipp").value.trim()));
+}
+$("tipp").addEventListener("input", lesenAktiv);
+
+function setzeModus(m) {
+  modus = m === "zettel" ? "zettel" : "rezept";
+  for (const b of document.querySelectorAll("#modi button")) b.setAttribute("aria-pressed", String(b.dataset.modus === modus));
+  $("kopf").textContent = zettel() ? "Einkaufszettel" : "RezeptFresh";
+  $("unterzeile").textContent = zettel()
+    ? "Zettel fotografieren oder eintippen, Claude macht daraus eine Einkaufsliste für den REWE-Warenkorb."
+    : "Rezept fotografieren, Claude liest die Zutaten, du prüfst die Liste und schickst sie in den REWE-Warenkorb.";
+  $("tipp-feld").hidden = !zettel();
+  $("portionen-feld").hidden = zettel();
+  $("lesen").textContent = zettel() ? "Zettel lesen" : "Rezept lesen";
+  $("titel").textContent = zettel() ? "Noch kein Zettel" : "Noch kein Rezept";
+  $("info").textContent = zettel() ? "Nach dem Lesen steht hier deine Einkaufsliste." : "Nach dem Lesen stehen hier die Zutaten. Vorräte wie Salz und Öl sind schon abgehakt.";
+  rezept = null; zeilen = [];
+  $("liste").replaceChildren();
+  $("aktion").hidden = true; $("weiter").hidden = true; $("kopie").hidden = true;
+  lesenAktiv();
+  if (db && uid) ladeVerlauf();
+}
+for (const b of document.querySelectorAll("#modi button")) b.addEventListener("click", () => setzeModus(b.dataset.modus));
+
+// In der App RezeptFresh bestimmt der Reiter den Modus
+try {
+  const m = window.RezeptApp && window.RezeptApp.modus && window.RezeptApp.modus();
+  if (m) { $("modi").hidden = true; setzeModus(m); }
+} catch {}
+
 let sample = null;
 const nutze = (n) => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null));
 nutze("sample").then((s) => { sample = s; if (!s) status("Claude ist in dieser Ansicht nicht verfügbar. Öffne die Seite in der Claude-App oder auf claude.ai.", true); });
 
 $("form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  if (!fotos.length) return;
-  if (!sample) return status("Claude ist hier nicht verfügbar. Öffne die Seite in der Claude-App oder auf claude.ai.", true);
+  const getippt = zettel() ? $("tipp").value.trim() : "";
+  if (!fotos.length && !getippt) return;
+  if (!sample) {
+    if (getippt && !fotos.length) {
+      rezept = { titel: "Einkaufszettel", portionen: null, zutaten: zeilenAusText(getippt) };
+      aufbereiten();
+      return status("Ohne Claude übernommen. Bitte Mengen prüfen.");
+    }
+    return status("Claude ist hier nicht verfügbar. Öffne die Seite in der Claude-App oder auf claude.ai.", true);
+  }
   $("lesen").disabled = true;
-  status("Claude liest das Rezept …");
+  status(zettel() ? "Claude liest den Zettel …" : "Claude liest das Rezept …");
   try {
-    const opts = { images: fotos, model: "claude-sonnet-5-5", modelTier: "quick", effort: "low", cache: false };
-    const daten = await sample.json(ANWEISUNG + "\n\nLies die Zutaten aus diesem Rezept.", opts);
+    const opts = { model: "claude-sonnet-5-5", modelTier: "quick", effort: "low", cache: false };
+    if (fotos.length) opts.images = fotos;
+    const auftrag = zettel()
+      ? ZETTEL + "\n\nLies diesen Einkaufszettel." + (getippt ? "\n\nEingetippt:\n" + getippt : "")
+      : ANWEISUNG + "\n\nLies die Zutaten aus diesem Rezept.";
+    const daten = await sample.json(auftrag, opts);
     if (!daten || !Array.isArray(daten.zutaten)) throw { message: "Die Antwort hatte nicht die erwartete Form." };
     rezept = daten;
     aufbereiten();
-    status(daten.zutaten.length ? "Fertig. Bitte die Liste prüfen." : "Auf den Fotos wurde kein Rezept erkannt.", !daten.zutaten.length);
+    status(daten.zutaten.length ? "Fertig. Bitte die Liste prüfen." : zettel() ? "Auf dem Zettel wurde nichts Einkaufbares erkannt." : "Auf den Fotos wurde kein Rezept erkannt.", !daten.zutaten.length);
     speichereRezept();
   } catch (e) {
     const t = e && e.code === "rate_limited" ? "Gerade zu viele Anfragen. Bitte gleich nochmal versuchen."
@@ -219,18 +294,23 @@ $("form").addEventListener("submit", async (ev) => {
       : "Lesen fehlgeschlagen: " + ((e && e.message) || "unbekannter Fehler");
     status(t, true);
   } finally {
-    $("lesen").disabled = !fotos.length;
+    lesenAktiv();
   }
 });
 
 // ---------- Liste ----------
 function aufbereiten() {
-  const ziel = parseInt($("portionen").value, 10);
+  const ziel = zettel() ? 0 : parseInt($("portionen").value, 10);
   const f = ziel && rezept.portionen ? ziel / rezept.portionen : 1;
   zeilen = rezept.zutaten.map((z) => {
     const [m, e] = normalisiere(z.menge, z.einheit);
-    return { name: z.name, menge: skaliere(m, f), einheit: e, notiz: z.notiz, kaufen: !istVorrat(z.name) };
+    return { name: z.name, menge: skaliere(m, f), einheit: e, notiz: z.notiz, kaufen: zettel() || !istVorrat(z.name) };
   });
+  if (zettel()) {
+    $("titel").textContent = rezept.titel || "Einkaufszettel";
+    $("info").textContent = `${zeilen.length} Sachen`;
+    return zeigen();
+  }
   const p = ziel || rezept.portionen;
   $("titel").textContent = rezept.titel || "Rezept";
   $("info").textContent = (p ? `${p} Portionen` : "Portionen nicht angegeben") + (f !== 1 ? ` · Mengen ×${zahl(Math.round(f * 100) / 100)} umgerechnet` : "") + ` · ${zeilen.length} Zutaten`;
@@ -311,21 +391,22 @@ async function speichereRezept() {
   if (!db || !uid || !rezept) return;
   try {
     const zeit = Date.now();
-    await db.doc(`data/users/${uid}/lists/rezepte/r${zeit}`).set({ zeit, rezept });
+    await db.doc(`data/users/${uid}/lists/rezepte/r${zeit}`).set({ zeit, rezept, typ: modus });
     ladeVerlauf();
   } catch {}
 }
 
 async function ladeVerlauf() {
   try {
-    const snap = await db.collection(`data/users/${uid}/lists/rezepte`).orderBy("zeit", "desc").limit(8).get();
-    if (!snap.docs.length) return;
-    $("verlauf").replaceChildren(...snap.docs.map((d) => {
+    const snap = await db.collection(`data/users/${uid}/lists/rezepte`).orderBy("zeit", "desc").limit(30).get();
+    const docs = snap.docs.filter((d) => (d.data().typ || "rezept") === modus).slice(0, 8);
+    if (!docs.length) { $("verlauf").innerHTML = '<span class="leer">Noch nichts gespeichert.</span>'; return; }
+    $("verlauf").replaceChildren(...docs.map((d) => {
       const r = d.data().rezept;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "zwei";
-      b.textContent = (r.titel || "Rezept") + " · " + new Date(d.data().zeit).toLocaleDateString("de-DE");
+      b.textContent = (r.titel || (zettel() ? "Einkaufszettel" : "Rezept")) + " · " + new Date(d.data().zeit).toLocaleDateString("de-DE");
       b.addEventListener("click", () => { rezept = JSON.parse(JSON.stringify(r)); aufbereiten(); status("Aus dem Verlauf geladen."); $("ergebnis").scrollIntoView(); });
       return b;
     }));

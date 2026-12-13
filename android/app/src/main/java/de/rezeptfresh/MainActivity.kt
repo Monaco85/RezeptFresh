@@ -56,9 +56,10 @@ import java.util.Collections
  */
 class MainActivity : Activity() {
 
-    private enum class Reiter { REZEPT, LISTE, REWE, EINSTELLUNGEN }
+    private enum class Reiter { REZEPT, ZETTEL, LISTE, REWE, EINSTELLUNGEN }
 
     private lateinit var rezept: WebView
+    private lateinit var zettel: WebView
     private lateinit var liste: WebView
     private lateinit var rewe: WebView
     private val knoepfe = mutableMapOf<Reiter, Button>()
@@ -77,6 +78,81 @@ class MainActivity : Activity() {
     private var warLogin = false
     private lateinit var inhalt: FrameLayout
     private var popup: WebView? = null
+
+    /** claude.ai-Ansicht mit dem Artefakt; modus sagt dem Artefakt, ob Rezept oder Einkaufszettel. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun claudeAnsicht(name: String, modus: String): WebView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            // Das Artefakt ruft RezeptApp.liste(text) auf, wenn es in dieser App läuft
+            addJavascriptInterface(RezeptBruecke(modus), "RezeptApp")
+            settings.databaseEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            // Google-Login öffnet ein Popup, das sich danach bei claude.ai zurückmeldet: echte Fenster nötig
+            settings.setSupportMultipleWindows(true)
+            settings.mediaPlaybackRequiresUserGesture = false
+            webViewClient = object : LogClient(name) {
+                override fun seiteGewechselt(view: WebView, url: String) {
+                    // Nach dem Login landet claude.ai auf der Startseite: einmal zurück zum Rezept-Artefakt
+                    val u = Uri.parse(url)
+                    val pfad = u.path ?: "/"
+                    if (u.host != "claude.ai") return
+                    if (pfad.startsWith("/artifact")) rahmenFaerben(view)
+                    if (pfad.startsWith("/login") || pfad.startsWith("/magic-link") || pfad.startsWith("/verify") || pfad.startsWith("/onboarding")) {
+                        warLogin = true
+                    } else if (warLogin && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
+                        warLogin = false
+                        merke(name, "nach Login zurück zum Artefakt")
+                        view.post { view.loadUrl(ARTEFAKT) }
+                    }
+                }
+
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    merke(name, "Seite abgestürzt (crash=${detail.didCrash()}), lade neu")
+                    view.post { view.loadUrl(ARTEFAKT) }
+                    return true
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                    dateiRueckruf?.onReceiveValue(null)
+                    dateiRueckruf = cb
+                    // Das Artefakt meldet vorher per RezeptApp.quelle(), welcher Knopf es war.
+                    // claude.ai reicht das capture-Attribut nicht immer durch.
+                    val mehrere = p.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                    val frisch = System.currentTimeMillis() - quelleZeit < 10_000
+                    val q = if (frisch) quelle else null
+                    quelle = null
+                    merke(name, "Dateiauswahl: capture=${p.isCaptureEnabled} quelle=$q")
+                    when {
+                        q == "kamera" || p.isCaptureEnabled -> kameraStarten()
+                        q == "galerie" -> galerieStarten(mehrere)
+                        else -> fotoWaehlen(mehrere)
+                    }
+                    return true
+                }
+
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    konsole(name, m)
+                    return true
+                }
+
+                override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                    merke(name, "neues Fenster (Popup)")
+                    popupSchliessen()
+                    val neu = popupErstellen()
+                    val transport = resultMsg.obj as WebView.WebViewTransport
+                    transport.webView = neu
+                    resultMsg.sendToTarget()
+                    return true
+                }
+
+                override fun onCloseWindow(window: WebView) {
+                    merke(name, "Hauptfenster schließen ignoriert")
+                }
+            }
+        }
 
     /** Popup-Fenster (z. B. Google-Anmeldung) über dem Reiter Rezept. */
     @SuppressLint("SetJavaScriptEnabled")
@@ -103,7 +179,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         inhalt.addView(w, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         popup = w
-        zeige(Reiter.REZEPT)
+        zeige(if (aktiv == Reiter.ZETTEL) Reiter.ZETTEL else Reiter.REZEPT)
         return w
     }
 
@@ -132,78 +208,8 @@ class MainActivity : Activity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        rezept = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            // Das Artefakt ruft RezeptApp.liste(text) auf, wenn es in dieser App läuft
-            addJavascriptInterface(RezeptBruecke(), "RezeptApp")
-            settings.databaseEnabled = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            // Google-Login öffnet ein Popup, das sich danach bei claude.ai zurückmeldet: echte Fenster nötig
-            settings.setSupportMultipleWindows(true)
-            settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = object : LogClient("Rezept") {
-                override fun seiteGewechselt(view: WebView, url: String) {
-                    // Nach dem Login landet claude.ai auf der Startseite: einmal zurück zum Rezept-Artefakt
-                    val u = Uri.parse(url)
-                    val pfad = u.path ?: "/"
-                    if (u.host != "claude.ai") return
-                    if (pfad.startsWith("/artifact")) rahmenFaerben(view)
-                    if (pfad.startsWith("/login") || pfad.startsWith("/magic-link") || pfad.startsWith("/verify") || pfad.startsWith("/onboarding")) {
-                        warLogin = true
-                    } else if (warLogin && (pfad == "/" || pfad == "/new" || pfad.startsWith("/recents") || pfad.startsWith("/chat"))) {
-                        warLogin = false
-                        merke("Rezept", "nach Login zurück zum Artefakt")
-                        view.post { view.loadUrl(ARTEFAKT) }
-                    }
-                }
-
-                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                    merke("Rezept", "Seite abgestürzt (crash=${detail.didCrash()}), lade neu")
-                    view.post { view.loadUrl(ARTEFAKT) }
-                    return true
-                }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
-                    dateiRueckruf?.onReceiveValue(null)
-                    dateiRueckruf = cb
-                    // Das Artefakt meldet vorher per RezeptApp.quelle(), welcher Knopf es war.
-                    // claude.ai reicht das capture-Attribut nicht immer durch.
-                    val mehrere = p.mode == FileChooserParams.MODE_OPEN_MULTIPLE
-                    val frisch = System.currentTimeMillis() - quelleZeit < 10_000
-                    val q = if (frisch) quelle else null
-                    quelle = null
-                    merke("Rezept", "Dateiauswahl: capture=${p.isCaptureEnabled} quelle=$q")
-                    when {
-                        q == "kamera" || p.isCaptureEnabled -> kameraStarten()
-                        q == "galerie" -> galerieStarten(mehrere)
-                        else -> fotoWaehlen(mehrere)
-                    }
-                    return true
-                }
-
-                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                    konsole("Rezept", m)
-                    return true
-                }
-
-                override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-                    merke("Rezept", "neues Fenster (Popup)")
-                    popupSchliessen()
-                    val neu = popupErstellen()
-                    val transport = resultMsg.obj as WebView.WebViewTransport
-                    transport.webView = neu
-                    resultMsg.sendToTarget()
-                    return true
-                }
-
-                override fun onCloseWindow(window: WebView) {
-                    merke("Rezept", "Hauptfenster schließen ignoriert")
-                }
-            }
-        }
+        rezept = claudeAnsicht("Rezept", "rezept")
+        zettel = claudeAnsicht("Zettel", "zettel")
 
         liste = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -250,15 +256,16 @@ class MainActivity : Activity() {
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(rezept, true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(zettel, true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(rewe, true)
 
         inhalt = FrameLayout(this).apply {
-            listOf(rewe, liste, rezept).forEach { addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+            listOf(rewe, liste, zettel, rezept).forEach { addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         }
         val leiste = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#3B1F3A"))
-            for ((r, name) in listOf(Reiter.REZEPT to "Rezept", Reiter.LISTE to "Liste", Reiter.REWE to "REWE", Reiter.EINSTELLUNGEN to "⚙")) {
+            for ((r, name) in listOf(Reiter.REZEPT to "Rezept", Reiter.ZETTEL to "Zettel", Reiter.LISTE to "Liste", Reiter.REWE to "REWE", Reiter.EINSTELLUNGEN to "⚙")) {
                 val b = tab(name) { zeige(r) }
                 b.contentDescription = if (r == Reiter.EINSTELLUNGEN) "Einstellungen" else name
                 knoepfe[r] = b
@@ -285,6 +292,7 @@ class MainActivity : Activity() {
 
         geteilterText = textAus(intent)
         rezept.loadUrl(ARTEFAKT)
+        zettel.loadUrl(ARTEFAKT)
         liste.loadUrl("https://appassets.androidplatform.net/assets/app/index.html")
         rewe.loadUrl("https://www.rewe.de/")
         zeige(if (geteilterText != null) Reiter.LISTE else Reiter.REZEPT)
@@ -393,6 +401,7 @@ class MainActivity : Activity() {
 
     private fun ansicht(r: Reiter) = when (r) {
         Reiter.REZEPT -> rezept
+        Reiter.ZETTEL -> zettel
         Reiter.LISTE, Reiter.EINSTELLUNGEN -> liste
         Reiter.REWE -> rewe
     }
@@ -400,8 +409,8 @@ class MainActivity : Activity() {
     private fun zeige(r: Reiter) {
         aktiv = r
         val sichtbar = ansicht(r)
-        for (v in listOf(rezept, liste, rewe)) v.visibility = if (v == sichtbar) View.VISIBLE else View.INVISIBLE
-        popup?.visibility = if (r == Reiter.REZEPT) View.VISIBLE else View.INVISIBLE
+        for (v in listOf(rezept, zettel, liste, rewe)) v.visibility = if (v == sichtbar) View.VISIBLE else View.INVISIBLE
+        popup?.visibility = if (r == Reiter.REZEPT || r == Reiter.ZETTEL) View.VISIBLE else View.INVISIBLE
         for (x in Reiter.values()) knoepfe[x]?.alpha = if (x == r) 1f else 0.6f
         if (r == Reiter.LISTE || r == Reiter.EINSTELLUNGEN) {
             val seite = if (r == Reiter.LISTE) "liste" else "einstellungen"
@@ -463,7 +472,7 @@ class MainActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String) {
             merke(reiter, "geladen: $url")
-            if (reiter == "Rezept" && url.startsWith("https://claude.ai/artifact")) rahmenFaerben(view)
+            if ((reiter == "Rezept" || reiter == "Zettel") && url.startsWith("https://claude.ai/artifact")) rahmenFaerben(view)
             view.postDelayed({ seiteUntersuchen(reiter, view) }, 4000)
         }
 
@@ -594,8 +603,8 @@ class MainActivity : Activity() {
         val v = ansicht(aktiv)
         val pop = popup
         when {
-            aktiv == Reiter.REZEPT && pop != null -> if (pop.canGoBack()) pop.goBack() else popupSchliessen()
-            (aktiv == Reiter.REZEPT || aktiv == Reiter.REWE) && v.canGoBack() -> v.goBack()
+            (aktiv == Reiter.REZEPT || aktiv == Reiter.ZETTEL) && pop != null -> if (pop.canGoBack()) pop.goBack() else popupSchliessen()
+            (aktiv == Reiter.REZEPT || aktiv == Reiter.ZETTEL || aktiv == Reiter.REWE) && v.canGoBack() -> v.goBack()
             aktiv != Reiter.REZEPT -> zeige(Reiter.REZEPT)
             else -> super.onBackPressed()
         }
@@ -607,7 +616,11 @@ class MainActivity : Activity() {
     }
 
     /** Im Artefakt-Fenster: nimmt nur eine Zutatenliste im Format des Artefakts an. */
-    inner class RezeptBruecke {
+    inner class RezeptBruecke(private val art: String) {
+        /** Welcher Reiter: "rezept" oder "zettel". */
+        @JavascriptInterface
+        fun modus(): String = art
+
         @JavascriptInterface
         fun liste(text: String): Boolean {
             val ok = try {
@@ -648,6 +661,7 @@ class MainActivity : Activity() {
         fun rezeptNeuLaden() = runOnUiThread {
             merke("App", "Rezept-Seite neu laden")
             rezept.loadUrl(ARTEFAKT)
+            zettel.loadUrl(ARTEFAKT)
             zeige(Reiter.REZEPT)
         }
 
@@ -689,7 +703,9 @@ class MainActivity : Activity() {
             cm.flush()
             WebStorage.getInstance().deleteOrigin("https://claude.ai")
             rezept.clearCache(false)
+            zettel.clearCache(false)
             rezept.loadUrl(ARTEFAKT)
+            zettel.loadUrl(ARTEFAKT)
             zeige(Reiter.REZEPT)
         }
 
