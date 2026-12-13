@@ -67,6 +67,8 @@ class MainActivity : Activity() {
     private var kameraUri: Uri? = null
     private var wartendeApk: File? = null
     private val protokoll = ArrayDeque<String>()
+    @Volatile private var quelle: String? = null
+    @Volatile private var quelleZeit = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,9 +119,18 @@ class MainActivity : Activity() {
                 override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                     dateiRueckruf?.onReceiveValue(null)
                     dateiRueckruf = cb
-                    // „Foto machen“ im Artefakt hat capture gesetzt: direkt die Kamera
-                    if (p.isCaptureEnabled) kameraStarten()
-                    else galerieStarten(p.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                    // Das Artefakt meldet vorher per RezeptApp.quelle(), welcher Knopf es war.
+                    // claude.ai reicht das capture-Attribut nicht immer durch.
+                    val mehrere = p.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                    val frisch = System.currentTimeMillis() - quelleZeit < 10_000
+                    val q = if (frisch) quelle else null
+                    quelle = null
+                    merke("Dateiauswahl: capture=${p.isCaptureEnabled} quelle=$q")
+                    when {
+                        q == "kamera" || p.isCaptureEnabled -> kameraStarten()
+                        q == "galerie" -> galerieStarten(mehrere)
+                        else -> fotoWaehlen(mehrere)
+                    }
                     return true
                 }
 
@@ -341,6 +352,16 @@ class MainActivity : Activity() {
     }
 
     // ---------- Foto für das Artefakt: eigene Auswahl Kamera oder Galerie ----------
+    private fun fotoWaehlen(mehrere: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle("Rezeptfoto")
+            .setItems(arrayOf("Foto machen", "Aus der Galerie")) { _, welche ->
+                if (welche == 0) kameraStarten() else galerieStarten(mehrere)
+            }
+            .setOnCancelListener { abbrechen() }
+            .show()
+    }
+
     private fun kameraStarten() {
         val ordner = File(cacheDir, "fotos").apply { mkdirs() }
         ordner.listFiles()?.forEach { it.delete() } // alte Fotos wegräumen
@@ -437,6 +458,13 @@ class MainActivity : Activity() {
             }
             if (ok) runOnUiThread { listeUebergeben(text) }
             return ok
+        }
+
+        /** Das Artefakt sagt vor dem Öffnen der Dateiauswahl: "kamera" oder "galerie". */
+        @JavascriptInterface
+        fun quelle(art: String) {
+            quelle = art
+            quelleZeit = System.currentTimeMillis()
         }
     }
 

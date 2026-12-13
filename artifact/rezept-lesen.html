@@ -168,6 +168,10 @@ async function fotosDazu(ev) {
   }
   fotosZeigen();
 }
+// In der App RezeptFresh: vorher sagen, welcher Knopf gedrückt wurde
+function quelleMelden(art) { try { window.RezeptApp?.quelle(art); } catch {} }
+$("kamera").addEventListener("click", () => quelleMelden("kamera"));
+$("fotos").addEventListener("click", () => quelleMelden("galerie"));
 $("fotos").addEventListener("change", fotosDazu);
 $("kamera").addEventListener("change", fotosDazu);
 $("leeren").addEventListener("click", () => { fotos = []; fotosZeigen(); });
