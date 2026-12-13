@@ -28,6 +28,21 @@ header p{margin:0 0 20px;color:#dccbd9;max-width:60ch}
 .vorschau img{height:72px;width:72px;object-fit:cover;border-radius:8px;border:2px solid #fff8}
 .reihe{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 [hidden]{display:none!important}
+#laden{margin-top:8px}
+.ketten{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.ketten button{min-height:40px;padding:6px 14px;border-radius:999px;background:var(--karte);color:var(--ink);border:1px solid var(--linie);font-size:15px}
+.ketten button[aria-pressed=true]{background:var(--top);color:var(--topink);border-color:var(--top)}
+.laufliste{list-style:none;margin:0;padding:0}
+.laufliste h3{font-size:15px;margin:18px 0 6px;color:var(--mute);text-transform:none}
+.laufliste .pos{display:flex;gap:12px;align-items:center;background:var(--karte);border:1px solid var(--linie);border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer}
+.laufliste .pos input{width:26px;height:26px;accent-color:var(--top);flex:none}
+.laufliste .pos .m{color:var(--mute);font-size:14px}
+.laufliste .pos.erledigt{opacity:.45}.laufliste .pos.erledigt b{text-decoration:line-through}
+.fortschritt{font-weight:700;margin:10px 0}
+.reihenfolge{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.reihenfolge li{display:flex;align-items:center;gap:8px;background:var(--karte);border:1px solid var(--linie);border-radius:10px;padding:4px 8px}
+.reihenfolge li span{flex:1}
+.reihenfolge button{min-height:36px;padding:4px 12px}
 #status{color:var(--gelbink)}#status.fehler{color:#8a0f22}
 .modi{display:inline-flex;gap:4px;background:#ffffff1a;border-radius:999px;padding:4px;margin:0 0 16px}
 .modi button{min-height:38px;padding:6px 16px;border-radius:999px;background:transparent;color:var(--topink);font-size:15px}
@@ -103,12 +118,25 @@ summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:
     <section id="ergebnis">
       <h2 id="titel">Noch kein Rezept</h2>
       <p class="unter" id="info">Nach dem Lesen stehen hier die Zutaten. Vorräte wie Salz und Öl sind schon abgehakt.</p>
-      <ul class="liste" id="liste"></ul>
-      <div class="aktion" id="aktion" hidden>
+      <div class="aktion" style="margin:0 0 16px" id="aktion" hidden>
         <button id="kopieren" type="button">Für Warenkorb kopieren</button>
+        <button id="laden-knopf" type="button" class="zwei">🛒 Im Laden einkaufen</button>
         <span id="kopiert" class="unter" style="margin:0"></span>
       </div>
+      <ul class="liste" id="liste"></ul>
       <textarea id="kopie" readonly hidden aria-label="Liste zum Kopieren"></textarea>
+      <section id="laden" hidden aria-labelledby="laden-titel">
+        <h2 id="laden-titel">Im Laden einkaufen</h2>
+        <p class="unter">Sortiert nach dem typischen Aufbau der Kette, damit du einmal durchläufst. Jeder Markt ist etwas anders: Reihenfolge unten an deinen Markt anpassen.</p>
+        <div class="ketten" id="ketten" role="group" aria-label="Supermarkt"></div>
+        <p class="fortschritt" id="fortschritt" aria-live="polite"></p>
+        <div class="laufliste" id="laufliste"></div>
+        <details>
+          <summary>Reihenfolge für <span id="kette-name"></span> anpassen</summary>
+          <ol class="reihenfolge" id="reihenfolge"></ol>
+          <button id="reihenfolge-zurueck" type="button" class="zwei">Zurück auf Standard</button>
+        </details>
+      </section>
       <p class="unter" id="weiter" hidden>Dann in der App RezeptFresh im Reiter Liste <b>Liste einfügen</b> tippen. Oder jede Zutat über den Link einzeln bei REWE suchen.</p>
     </section>
 
@@ -209,12 +237,12 @@ function fotosZeigen() {
 const ANWEISUNG = `Du liest Rezepte von Fotos (Kochbuch, Zeitschrift, Handschrift, Bildschirmfoto) und gibst die Zutatenliste für einen Online-Einkauf in einem deutschen Supermarkt zurück.
 Regeln: Jede Zutat genau einmal; kommt eine Zutat in mehreren Teilrezepten vor, fasse sie zusammen und addiere die Mengen bei gleicher Einheit. Rechne nicht auf andere Portionen um. Erfinde keine Zutaten; ist eine Zeile unleserlich, nimm deine beste Lesart und schreib "unsicher gelesen" in die Notiz. "Salz & Pfeffer" sind zwei Zutaten. Zeigen die Fotos kein Rezept, gib eine leere Zutatenliste zurück.
 Antworte nur mit JSON in genau dieser Form:
-{"titel": string|null, "portionen": integer|null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Hackfleisch gemischt, Zwiebel", "menge": number|null (Brüche als Dezimalzahl, null bei 'etwas'), "einheit": "g, kg, ml, l, EL, TL, Stück, Bund, Dose, Prise, Zehe, Knolle …" oder null, "originaltext": "Zeile wie im Rezept", "notiz": "z. B. gehackt, optional, alternativ Thymian" oder null}]}`;
+{"titel": string|null, "portionen": integer|null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Hackfleisch gemischt, Zwiebel", "menge": number|null (Brüche als Dezimalzahl, null bei 'etwas'), "einheit": "g, kg, ml, l, EL, TL, Stück, Bund, Dose, Prise, Zehe, Knolle …" oder null, "originaltext": "Zeile wie im Rezept", "notiz": "z. B. gehackt, optional, alternativ Thymian" oder null, "bereich": "obst|brot|fleisch|wurst|molkerei|tiefkuehl|trocken|backen|fruehstueck|suess|getraenke|drogerie|haushalt|sonstiges" (Abteilung im Supermarkt: obst = Obst & Gemüse & frische Kräuter, wurst = Wurst & Käse, molkerei = Milch, Joghurt, Butter, Eier, Sahne, trocken = Nudeln, Reis, Konserven, Saucen, Öl, backen = Mehl, Zucker, Gewürze, Backzutaten)}]}`;
 
 const ZETTEL = `Du liest Einkaufszettel (handgeschrieben, gedruckt, Notiz-App, Chat-Bildschirmfoto oder eingetippter Text) und gibst die Liste für einen Online-Einkauf in einem deutschen Supermarkt zurück.
 Regeln: Jeder Eintrag genau einmal; doppelte Einträge zusammenfassen. Mengen so übernehmen, wie sie dastehen ("2x Milch" = menge 2, einheit "Stück"; "500g Hack" = 500 g). Ohne Mengenangabe menge null. Durchgestrichene oder abgehakte Einträge weglassen. Bei einem Werbeprospekt nur angekreuzte oder eingekreiste Produkte nehmen, sonst alle. Erfinde nichts; ist ein Wort unleserlich, nimm deine beste Lesart und schreib "unsicher gelesen" in die Notiz. Marken, Sorten oder Hinweise ("laktosefrei", "die gute") kommen in die Notiz, wenn sie nicht zum Produktnamen gehören. Ist nichts Einkaufbares erkennbar, gib eine leere Liste zurück.
 Antworte nur mit JSON in genau dieser Form:
-{"titel": string|null, "portionen": null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Vollmilch, Banane", "menge": number|null, "einheit": "g, kg, ml, l, Stück, Packung, Bund, Dose, Flasche …" oder null, "originaltext": "Zeile wie auf dem Zettel", "notiz": string|null}]}`;
+{"titel": string|null, "portionen": null, "zutaten": [{"name": "einkaufbarer Produktname im Singular ohne Menge, z. B. Vollmilch, Banane", "menge": number|null, "einheit": "g, kg, ml, l, Stück, Packung, Bund, Dose, Flasche …" oder null, "originaltext": "Zeile wie auf dem Zettel", "notiz": string|null, "bereich": "obst|brot|fleisch|wurst|molkerei|tiefkuehl|trocken|backen|fruehstueck|suess|getraenke|drogerie|haushalt|sonstiges" (Abteilung im Supermarkt: obst = Obst & Gemüse & frische Kräuter, wurst = Wurst & Käse, molkerei = Milch, Joghurt, Butter, Eier, Sahne, trocken = Nudeln, Reis, Konserven, Saucen, Öl, backen = Mehl, Zucker, Gewürze, Backzutaten)}]}`;
 
 // Eingetippter Zettel ohne Claude: einfache Zeilen-Zerlegung
 function zeilenAusText(text) {
@@ -247,6 +275,7 @@ function setzeModus(m) {
   rezept = null; zeilen = [];
   $("liste").replaceChildren();
   $("aktion").hidden = true; $("weiter").hidden = true; $("kopie").hidden = true;
+  if (!$("laden").hidden) ladenModus(false);
   lesenAktiv();
   if (db && uid) ladeVerlauf();
 }
@@ -304,7 +333,7 @@ function aufbereiten() {
   const f = ziel && rezept.portionen ? ziel / rezept.portionen : 1;
   zeilen = rezept.zutaten.map((z) => {
     const [m, e] = normalisiere(z.menge, z.einheit);
-    return { name: z.name, menge: skaliere(m, f), einheit: e, notiz: z.notiz, kaufen: zettel() || !istVorrat(z.name) };
+    return { name: z.name, menge: skaliere(m, f), einheit: e, notiz: z.notiz, kaufen: zettel() || !istVorrat(z.name), bereich: BEREICHE[z.bereich] ? z.bereich : bereichRaten(z.name), drin: false };
   });
   if (zettel()) {
     $("titel").textContent = rezept.titel || "Einkaufszettel";
@@ -328,7 +357,7 @@ function zeigen() {
     cb.checked = z.kaufen;
     cb.id = "z" + i;
     cb.setAttribute("aria-label", "Kaufen: " + z.name);
-    cb.addEventListener("change", () => { z.kaufen = cb.checked; li.classList.toggle("aus", !z.kaufen); });
+    cb.addEventListener("change", () => { z.kaufen = cb.checked; li.classList.toggle("aus", !z.kaufen); if (!$("laden").hidden) ladenZeigen(); });
     const text = document.createElement("label");
     text.htmlFor = cb.id;
     const n = document.createElement("div");
@@ -353,6 +382,7 @@ function zeigen() {
     return li;
   }));
   $("aktion").hidden = !zeilen.length;
+  if (!$("laden").hidden) ladenZeigen();
   $("kopie").hidden = true;
   $("weiter").hidden = true;
   $("kopiert").textContent = "";
@@ -382,6 +412,135 @@ $("kopieren").addEventListener("click", async () => {
     $("kopiert").textContent = ok ? `${kaufen.length} Zutaten kopiert.` : "Automatisch kopieren ging nicht: Text unten markieren und kopieren.";
   }
 });
+
+// ---------- Im Laden einkaufen ----------
+const BEREICHE = {
+  obst: "🥦 Obst & Gemüse", brot: "🥖 Brot & Backwaren", fleisch: "🥩 Fleisch & Fisch", wurst: "🧀 Wurst & Käse",
+  molkerei: "🥛 Milch, Joghurt & Eier", tiefkuehl: "🧊 Tiefkühl", trocken: "🍝 Nudeln, Reis & Konserven", backen: "🧂 Backen & Gewürze",
+  fruehstueck: "☕ Frühstück, Kaffee & Tee", suess: "🍫 Süßes & Knabbern", getraenke: "🧃 Getränke", drogerie: "🧴 Drogerie",
+  haushalt: "🧽 Haushalt", sonstiges: "📦 Sonstiges",
+};
+// Typischer Aufbau je Kette (Durchschnitt, jeder Markt weicht etwas ab)
+const KETTEN = {
+  aldi: { name: "Aldi", reihe: ["obst", "brot", "trocken", "backen", "fruehstueck", "suess", "molkerei", "wurst", "fleisch", "tiefkuehl", "getraenke", "drogerie", "haushalt", "sonstiges"] },
+  lidl: { name: "Lidl", reihe: ["brot", "obst", "molkerei", "wurst", "fleisch", "trocken", "backen", "fruehstueck", "suess", "getraenke", "tiefkuehl", "drogerie", "haushalt", "sonstiges"] },
+  rewe: { name: "REWE", reihe: ["obst", "brot", "wurst", "fleisch", "molkerei", "trocken", "backen", "fruehstueck", "suess", "drogerie", "haushalt", "getraenke", "tiefkuehl", "sonstiges"] },
+  edeka: { name: "Edeka", reihe: ["obst", "brot", "fleisch", "wurst", "molkerei", "fruehstueck", "trocken", "backen", "suess", "getraenke", "drogerie", "haushalt", "tiefkuehl", "sonstiges"] },
+  penny: { name: "Penny", reihe: ["obst", "brot", "trocken", "backen", "fruehstueck", "suess", "molkerei", "wurst", "fleisch", "tiefkuehl", "getraenke", "drogerie", "haushalt", "sonstiges"] },
+  norma: { name: "Norma", reihe: ["obst", "brot", "molkerei", "wurst", "fleisch", "trocken", "backen", "fruehstueck", "suess", "tiefkuehl", "getraenke", "drogerie", "haushalt", "sonstiges"] },
+};
+const STICHWORTE = [
+  ["trocken", /kokosmilch|thunfisch|passierte|gehackte tomaten|tomaten (gehackt|in der dose)|mais (dose|konserve)/i],
+  ["tiefkuehl", /tiefkühl|tk[- ]|tiefgekühlt|eis(creme)?\b|pommes|fischstäbchen|pizza/i],
+  ["getraenke", /wasser|saft|cola|limo|bier|wein|sekt|schorle|sprudel|eistee|getränk/i],
+  ["fruehstueck", /kaffee|tee\b|müsli|cornflakes|haferflocken|marmelade|konfitüre|honig|nutella|aufstrich/i],
+  ["molkerei", /milch|joghurt|quark|sahne|butter|schmand|crème|creme fraîche|skyr|kefir|buttermilch|\bei(er)?\b|margarine|mozzarella|frischkäse|feta|hirtenkäse|ricotta|mascarpone|halloumi/i],
+  ["wurst", /käse|gouda|emmentaler|parmesan|salami|schinken|wurst|aufschnitt|speck|lyoner|mortadella/i],
+  ["fleisch", /hack|fleisch|hähnchen|huhn|pute|rind|schwein|steak|schnitzel|filet|lachs|fisch|garnele|thunfisch frisch/i],
+  ["brot", /brot|brötchen|toast|baguette|croissant|semmel|laugen|wrap|tortilla/i],
+  ["obst", /apfel|äpfel|banane|birne|zitrone|limette|orange|beere|traube|kiwi|mango|avocado|tomate|gurke|paprika\b|zwiebel|knoblauch|kartoffel|möhre|karotte|salat|spinat|zucchini|aubergine|kürbis|pilz|champignon|lauch|porree|brokkoli|blumenkohl|kohl|ingwer|petersilie|basilikum|koriander|schnittlauch|dill|minze|rucola|radieschen|sellerie|fenchel|spargel|mais(kolben)?\b|obst|gemüse/i],
+  ["backen", /mehl|zucker|backpulver|hefe|vanille|kakao|speisestärke|salz|pfeffer|gewürz|zimt|paprikapulver|curry|kreuzkümmel|oregano|thymian getrocknet|muskat|brühe|bouillon/i],
+  ["trocken", /nudel|spaghetti|penne|reis|linsen|kichererbse|bohnen|dose|konserve|tomatenmark|passierte|tomaten gehackt|öl\b|olivenöl|essig|senf|ketchup|mayo|soße|sauce|couscous|bulgur|quinoa|kokosmilch/i],
+  ["suess", /schokolade|chips|keks|gummibär|bonbon|nüsse|erdnüsse|kuchen|riegel|knabber|popcorn/i],
+  ["drogerie", /zahnpasta|shampoo|duschgel|seife|deo|creme|taschentuch|klopapier|toilettenpapier|windel|rasier|watte/i],
+  ["haushalt", /spülmittel|waschmittel|müllbeutel|küchenrolle|alufolie|frischhaltefolie|schwamm|reiniger|batterie|backpapier|spültabs|weichspüler/i],
+];
+function bereichRaten(name) {
+  for (const [b, re] of STICHWORTE) if (re.test(name || "")) return b;
+  return "sonstiges";
+}
+
+function lies(k, std) { try { const v = localStorage.getItem("rf-" + k); return v ? JSON.parse(v) : std; } catch { return std; } }
+function merke(k, v) { try { localStorage.setItem("rf-" + k, JSON.stringify(v)); } catch {} try { if (db && uid) db.doc(`data/users/${uid}/laden`).set({ [k]: v }, { merge: true }).catch(() => {}); } catch {} }
+let kette = lies("kette", "rewe");
+let eigeneReihen = lies("reihen", {});
+const reihe = () => {
+  const std = KETTEN[kette].reihe;
+  const e = (eigeneReihen[kette] || []).filter((b) => std.includes(b));
+  return [...e, ...std.filter((b) => !e.includes(b))];
+};
+
+function kettenKnoepfe() {
+  $("ketten").replaceChildren(...Object.entries(KETTEN).map(([k, v]) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = v.name;
+    b.setAttribute("aria-pressed", String(k === kette));
+    b.addEventListener("click", () => { kette = k; merke("kette", k); ladenZeigen(); });
+    return b;
+  }));
+  $("kette-name").textContent = KETTEN[kette].name;
+}
+
+function ladenZeigen() {
+  kettenKnoepfe();
+  const liste = zeilen.filter((z) => z.kaufen);
+  const r = reihe();
+  const blöcke = [];
+  for (const b of r) {
+    const hier = liste.filter((z) => (z.bereich || "sonstiges") === b);
+    if (!hier.length) continue;
+    const h = document.createElement("h3");
+    h.textContent = BEREICHE[b];
+    blöcke.push(h, ...hier.map((z) => {
+      const l = document.createElement("label");
+      l.className = "pos" + (z.drin ? " erledigt" : "");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = z.drin;
+      cb.addEventListener("change", () => { z.drin = cb.checked; l.classList.toggle("erledigt", z.drin); fortschritt(); });
+      const t = document.createElement("span");
+      const n = document.createElement("b");
+      n.textContent = z.name;
+      const m = document.createElement("div");
+      m.className = "m";
+      m.textContent = [z.menge != null ? `${zahl(z.menge)} ${z.einheit || ""}`.trim() : "", z.notiz].filter(Boolean).join(" · ");
+      t.append(n, m);
+      l.append(cb, t);
+      return l;
+    }));
+  }
+  $("laufliste").replaceChildren(...blöcke);
+  fortschritt();
+  reihenfolgeZeigen();
+}
+
+function fortschritt() {
+  const liste = zeilen.filter((z) => z.kaufen);
+  const offen = liste.filter((z) => !z.drin).length;
+  $("fortschritt").textContent = !liste.length ? "Nichts zum Kaufen angehakt." : offen ? `Noch ${offen} von ${liste.length}` : "Alles im Wagen. Ab zur Kasse! 🎉";
+}
+
+function reihenfolgeZeigen() {
+  const r = reihe();
+  $("reihenfolge").replaceChildren(...r.map((b, i) => {
+    const li = document.createElement("li");
+    const s = document.createElement("span");
+    s.textContent = BEREICHE[b];
+    const hoch = document.createElement("button");
+    hoch.type = "button"; hoch.className = "zwei"; hoch.textContent = "↑"; hoch.disabled = i === 0;
+    hoch.setAttribute("aria-label", BEREICHE[b] + " nach oben");
+    const runter = document.createElement("button");
+    runter.type = "button"; runter.className = "zwei"; runter.textContent = "↓"; runter.disabled = i === r.length - 1;
+    runter.setAttribute("aria-label", BEREICHE[b] + " nach unten");
+    const tausche = (j) => { const n = [...r]; [n[i], n[j]] = [n[j], n[i]]; eigeneReihen[kette] = n; merke("reihen", eigeneReihen); ladenZeigen(); };
+    hoch.addEventListener("click", () => tausche(i - 1));
+    runter.addEventListener("click", () => tausche(i + 1));
+    li.append(s, hoch, runter);
+    return li;
+  }));
+}
+
+$("reihenfolge-zurueck").addEventListener("click", () => { delete eigeneReihen[kette]; merke("reihen", eigeneReihen); ladenZeigen(); });
+function ladenModus(an) {
+  $("laden").hidden = !an;
+  $("liste").hidden = an;
+  $("kopieren").hidden = an;
+  $("laden-knopf").textContent = an ? "← Zurück zur Liste" : "🛒 Im Laden einkaufen";
+  if (an) ladenZeigen();
+  $("ergebnis").scrollIntoView({ behavior: "smooth" });
+}
+$("laden-knopf").addEventListener("click", () => ladenModus($("laden").hidden));
 
 // ---------- Speichern (Vorrat, Verlauf) ----------
 function vorratZeigen() { $("vorrat").value = vorrat.join(", "); }
@@ -431,6 +590,10 @@ Promise.all([nutze("db"), nutze("user")]).then(async ([d, u]) => {
   try {
     uid = await u.id();
     db = d;
+    try {
+      const l = await db.doc(`data/users/${uid}/laden`).get();
+      if (l.exists) { const d = l.data(); if (d.kette && KETTEN[d.kette]) kette = d.kette; if (d.reihen) eigeneReihen = d.reihen; if (!$("laden").hidden) ladenZeigen(); }
+    } catch {}
     const snap = await db.doc(`data/users/${uid}/vorrat`).get();
     if (snap.exists && Array.isArray(snap.data().liste)) { vorrat = [...snap.data().liste]; vorratZeigen(); if (rezept) aufbereiten(); }
     ladeVerlauf();
