@@ -126,6 +126,16 @@ test("Vorlieben sortieren stabil, ohne Vorlieben bleibt REWE-Reihenfolge", () =>
   assert.deepEqual(sortieren(liste, { angebot: true }).map((p) => p.titel), ["d", "a", "b", "c"]);
 });
 
+test("Glutenfrei und laktosefrei: Tags erkennen und stark bevorzugen", () => {
+  const m = produktAusTreffer({ listingId: "m", title: "Weihenstephan H-Milch laktosefrei 1,5%", tags: ["lactosefree"], pricing: {} });
+  assert.equal(m.laktosefrei, true);
+  assert.equal(produktAusTreffer({ listingId: "g", title: "Schär Mix B Brotmehl", tags: ["glutenfree"], pricing: {} }).glutenfrei, true);
+  assert.equal(produktAusTreffer({ listingId: "n", title: "Bio Weizenmehl", tags: ["organic"], pricing: {} }).glutenfrei, false);
+  const bio = { titel: "bio", bio: true, angebot: { text: "x" } }, frei = { titel: "frei", glutenfrei: true };
+  assert.deepEqual(sortieren([bio, frei], { bio: true, angebot: true, glutenfrei: true }).map((p) => p.titel), ["frei", "bio"]);
+  assert.deepEqual(merkmale({ laktosefrei: true, bio: true }), ["Laktosefrei", "Bio"]);
+});
+
 test("Liefermarkt aus Marktauswahl und PLZ", () => {
   assert.equal(marktAusKonfiguration({ selectedService: "DELIVERY", selectedMarket: { wwIdent: "123456" } }), "123456");
   assert.equal(marktAusKonfiguration({ selectedService: "PICKUP", selectedMarket: { wwIdent: "1" } }), null);

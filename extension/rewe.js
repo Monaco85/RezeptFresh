@@ -104,6 +104,8 @@ export function produktAusTreffer(hit) {
     tags,
     bio: tags.includes("organic"),
     vegan: tags.includes("vegan"),
+    glutenfrei: tags.includes("glutenfree") || /glutenfrei|gluten-frei|ohne gluten/i.test(hit.title || ""),
+    laktosefrei: tags.includes("lactosefree") || /laktosefrei|lactosefrei|laktose-frei|ohne laktose/i.test(hit.title || ""),
     // Kein sicheres Feld bekannt: Tag oder Titel prüfen
     halal: tags.some((t) => /halal/i.test(t)) || /\bhalal\b/i.test(hit.title || ""),
     koscher: tags.some((t) => /kosher|koscher/i.test(t)) || /\b(koscher|kosher)\b/i.test(hit.title || ""),

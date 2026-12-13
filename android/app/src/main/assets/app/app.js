@@ -230,6 +230,10 @@ function zeile(r) {
     const marken = document.createElement("div");
     marken.className = "marken";
     const g = r.gewaehlt;
+    if (g.glutenfrei) marken.append(Object.assign(document.createElement("span"), { className: "marke frei", textContent: "Glutenfrei" }));
+    if (g.laktosefrei) marken.append(Object.assign(document.createElement("span"), { className: "marke frei", textContent: "Laktosefrei" }));
+    if (vorlieben.glutenfrei && !g.glutenfrei) marken.append(Object.assign(document.createElement("span"), { className: "marke warnung", textContent: "Nicht als glutenfrei gekennzeichnet – Zutaten prüfen" }));
+    if (vorlieben.laktosefrei && !g.laktosefrei) marken.append(Object.assign(document.createElement("span"), { className: "marke warnung", textContent: "Nicht als laktosefrei gekennzeichnet – Zutaten prüfen" }));
     if (g.bio) marken.append(Object.assign(document.createElement("span"), { className: "marke bio", textContent: "Bio" }));
     if (g.vegan) marken.append(Object.assign(document.createElement("span"), { className: "marke bio", textContent: "Vegan" }));
     if (g.halal) marken.append(Object.assign(document.createElement("span"), { className: "marke", textContent: "Halal" }));
@@ -242,12 +246,25 @@ function zeile(r) {
   summe();
 }
 
+// Ist Glutenfrei/Laktosefrei an und kein Treffer gekennzeichnet: einmal gezielt nachsuchen (z. B. „Mehl glutenfrei“).
+// Gefundene gekennzeichnete Produkte kommen dazu, sonst bleibt alles wie es war.
+async function freiNachsuchen(r) {
+  for (const k of ["glutenfrei", "laktosefrei"]) {
+    if (!vorlieben[k] || r.produkte.some((p) => p[k])) continue;
+    try {
+      const extra = (await suchen(`${r.zutat.name} ${k}`, 10)).filter((p) => p[k] && !r.produkte.some((q) => q.listingId === p.listingId));
+      r.produkte = [...extra, ...r.produkte];
+    } catch {}
+  }
+}
+
 async function produkteSuchen(liste) {
   let i = 0;
   for (const r of liste) {
     status(`Suche bei REWE ${++i}/${liste.length}: ${r.zutat.name} …`);
     try {
       r.produkte = await suchen(r.zutat.name);
+      await freiNachsuchen(r);
       waehlen(r);
     } catch (e) {
       r.produkte = null;

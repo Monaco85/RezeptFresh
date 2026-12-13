@@ -36,6 +36,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 #zeilen .marken { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .marke { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: light-dark(#efe7ee, #3a2a39); }
 .marke.angebot { background: #f2b705; color: #2a1a00; }
+.marke.frei { background: light-dark(#dbe9f7, #1c3040); }
+.marke.warnung { background: light-dark(#fde2e2, #4a1f22); }
 .marke.bio { background: light-dark(#dff1d8, #24401c); }
 .feld { display: grid; gap: 6px; font-size: 14px; color: var(--mute); margin-top: 8px; }
 .karte { background: var(--karte); border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }

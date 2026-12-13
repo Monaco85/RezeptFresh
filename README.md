@@ -12,7 +12,7 @@ Privates Hobbyprojekt, nicht von REWE oder Anthropic. Es nutzt die Schnittstelle
 2. Reiter **REWE**: bei rewe.de einloggen, PLZ eingeben, **Lieferservice** wählen.
 3. Reiter **Rezept**: bei claude.ai anmelden, am besten per **E-Mail-Code** (Google-Login geht in Apps nicht). Du brauchst ein eigenes Claude-Konto.
 4. Foto → **Rezept lesen** → **Für Warenkorb kopieren**. Die Liste springt in den Reiter **Liste**.
-5. Unter „Bevorzugen“ Bio, Vegan, Halal, Koscher, Hausmarke oder Angebot ankreuzen, Produkte prüfen, **In den Warenkorb**.
+5. Unter „Bevorzugen“ Glutenfrei, Laktosefrei, Bio, Vegan, Halal, Koscher, Hausmarke oder Angebot ankreuzen, Produkte prüfen, **In den Warenkorb**.
 
 Updates: Die App fragt beim Start, wenn es eine neue Version gibt (von Hand: ⚙ Einstellungen → „Nach Update suchen“).
 
