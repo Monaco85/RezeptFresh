@@ -73,7 +73,7 @@ header.nav nav a:hover { opacity: 1; }
 .marke.vegan { background: #dff1d8; color: #1f4a1b; }
 .marke.haus { background: #efe7ee; color: #3b1f3a; }
 .schirm .los { margin: 4px 0 0; background: var(--aub); color: #fff; text-align: center; font-weight: 800; border-radius: 12px; padding: 12px; font-size: 14px; }
-.schirm .reiter { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--aub); color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
+.schirm .reiter { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--aub); color: #fff; font-size: 13px; font-weight: 700; text-align: center; }
 .schirm .reiter span { padding: 14px 0; opacity: .6; }
 .schirm .reiter span.an { opacity: 1; box-shadow: inset 0 3px 0 var(--gelb); }
 .blase { position: absolute; background: var(--gelb); color: #2a1a00; font-weight: 800; padding: 8px 14px; border-radius: 16px 16px 16px 4px; transform: rotate(-6deg); box-shadow: 0 10px 24px #0004; }
@@ -82,7 +82,7 @@ header.nav nav a:hover { opacity: 1; }
 @media (max-width: 880px) { .buehne .blase { left: 6%; } }
 
 /* Ablauf */
-.ablauf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+.ablauf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; counter-reset: s; }
 @media (max-width: 820px) { .ablauf { grid-template-columns: 1fr; } }
 .schritt { background: var(--karte); border: 1px solid var(--linie); border-radius: var(--r); padding: 26px; position: relative; }
 .schritt .icon { font-size: 34px; margin-bottom: 10px; }
@@ -204,7 +204,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: 
             <div class="mini"><b>Olivenöl</b><span class="preis">–</span><span class="p">im Vorrat, nicht gekauft</span></div>
             <div class="los">In den Warenkorb · 9,15 €</div>
           </div>
-          <div class="reiter"><span>Rezept</span><span class="an">Liste</span><span>REWE</span></div>
+          <div class="reiter"><span>Rezept</span><span>Zettel</span><span class="an">Liste</span><span>REWE</span></div>
         </div>
       </div>
     </div>
@@ -214,11 +214,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: 
 <section id="so-gehts">
   <div class="wrap">
     <div class="eyebrow">So geht's</div>
-    <h2>Drei Reiter, ein Einkauf.</h2>
-    <p class="mute" style="max-width:40em">Die App hat unten drei Reiter. Du arbeitest sie einfach von links nach rechts ab.</p>
+    <h2>Vier Reiter, ein Einkauf.</h2>
+    <p class="mute" style="max-width:40em">Unten hat die App vier Reiter und ⚙ für die Einstellungen. Du startest mit Rezept <em>oder</em> Zettel und gehst dann nach rechts weiter.</p>
     <div class="ablauf">
       <div class="schritt"><span class="nr">1</span><div class="icon">📸</div><h3>Rezept</h3><p class="mute">Foto aus Kochbuch, Zeitschrift oder Omas Zettel. Claude liest Zutaten und Mengen, rechnet auf deine Portionen um und lässt weg, was du im Vorrat hast.</p></div>
-      <div class="schritt"><span class="nr">2</span><div class="icon">🧺</div><h3>Liste</h3><p class="mute">Für jede Zutat sucht RezeptFresh passende Produkte, rechnet die Packungen aus und zeigt den Preis. Bio, vegan oder Angebot? Ein Häkchen, schon sortiert.</p></div>
+      <div class="schritt"><span class="nr">1</span><div class="icon">📝</div><h3>Zettel</h3><p class="mute">Einkaufszettel fotografieren oder eintippen, eine Sache pro Zeile. Handschrift, Notiz-App, WhatsApp-Screenshot oder angekreuzter Prospekt. Mengen bleiben, wie sie dastehen, Durchgestrichenes fliegt raus.</p></div>
+      <div class="schritt"><span class="nr">2</span><div class="icon">🧺</div><h3>Liste</h3><p class="mute">Für jede Zutat sucht RezeptFresh passende Produkte, rechnet die Packungen aus und zeigt den Preis. Glutenfrei, laktosefrei, Bio oder Angebot? Ein Häkchen, schon sortiert.</p></div>
       <div class="schritt"><span class="nr">3</span><div class="icon">🛒</div><h3>REWE</h3><p class="mute">Das ist rewe.de mit deinem Login. Dorthin wandert der Einkauf. Lieferzeit und Bestellung erledigst du dort oder in der REWE App.</p></div>
     </div>
   </div>
@@ -261,6 +262,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: 
     <div class="raster">
       <div class="funktion"><div class="icon">🤖</div><h3>Claude liest mit</h3><p>Foto aus Kochbuch, Zeitschrift oder vom Bildschirm. Mehrere Seiten auf einmal gehen auch.</p></div>
       <div class="funktion"><div class="icon">⚖️</div><h3>Packungen statt Gramm</h3><p>500 g Hack bei 400-g-Packungen? Zwei Stück. Kleine Reste werden toleriert, damit du nicht zu viel kaufst.</p></div>
+      <div class="funktion"><div class="icon">🛒</div><h3>Im Laden einkaufen</h3><p>Lieber selbst los? „Im Laden einkaufen“ sortiert die Liste nach dem typischen Aufbau von Aldi, Lidl, REWE, Edeka, Penny oder Norma. Einmal durchlaufen, abhaken, fertig. Die Reihenfolge passt du an deinen Markt an.</p></div>
+      <div class="funktion"><div class="icon">🌾</div><h3>Glutenfrei &amp; laktosefrei</h3><p>Gekennzeichnete Produkte kommen ganz nach oben, notfalls sucht die App gezielt nach. Fehlt die Kennzeichnung, warnt ein roter Hinweis.</p></div>
       <div class="funktion"><div class="icon">🥫</div><h3>Vorrat kennt sie</h3><p>Salz, Öl und Gewürze hast du da. Was im Vorrat steht, wird markiert und nicht gekauft.</p></div>
       <div class="funktion"><div class="icon">✅</div><h3>Deine Vorlieben</h3><p>Glutenfrei, Laktosefrei, Bio, Vegan, Halal, Koscher, Hausmarke, Angebot. Die App merkt sich deine Auswahl.</p></div>
       <div class="funktion"><div class="icon">🔒</div><h3>Dein Konto bleibt bei dir</h3><p>Du loggst dich selbst bei REWE und Claude ein. Kein Server dazwischen, kein Passwort in der App.</p></div>
@@ -307,7 +310,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: 
         <div>
           <h3>Erstes Rezept</h3>
           <p>Im Reiter Rezept auf <strong>📷 Foto machen</strong> oder <strong>🖼️ Aus der Galerie</strong> tippen → <strong>Rezept lesen</strong>. Portionen anpassen, Haken bei dem setzen, was du kaufen willst, dann <strong>Für Warenkorb kopieren</strong>.</p>
-          <p>Die Liste springt in den Reiter <strong>Liste</strong>. Produkte prüfen, Vorlieben wählen, <strong>In den Warenkorb</strong>. Fertig.</p>
+          <p>Die Liste springt in den Reiter <strong>Liste</strong>. Produkte prüfen, Vorlieben wählen (z. B. Glutenfrei oder Laktosefrei), <strong>In den Warenkorb</strong>. Fertig.</p>
+          <p><strong>Einkaufszettel statt Rezept?</strong> Dasselbe im Reiter <strong>Zettel</strong>: Foto machen oder eintippen → <strong>Zettel lesen</strong>.</p>
+          <p><strong>Selbst in den Laden?</strong> Nach dem Lesen auf <strong>🛒 Im Laden einkaufen</strong> tippen, Kette wählen und die Liste von oben nach unten abhaken.</p>
         </div>
       </li>
       <li>
@@ -347,7 +352,7 @@ gh secret set KEYSTORE_PASSWORD</code></pre>
       </div>
       <div class="panel">
         <h3>Wie es funktioniert</h3>
-        <p class="mute">Die App besteht aus drei Browser-Fenstern. Der Reiter Rezept zeigt ein Claude-Artefakt, das mit deinem Claude-Konto läuft und das Foto liest. Die Liste ist eine kleine eigene Seite in der App. Im Reiter REWE läuft rewe.de mit deinem Login; Suche und Warenkorb schickt die App von dort ab, genau so, wie die Seite es selbst tut, und langsam: höchstens eine Anfrage pro Sekunde.</p>
+        <p class="mute">Die App besteht aus Browser-Fenstern. Die Reiter Rezept und Zettel zeigen dasselbe Claude-Artefakt in zwei Modi, das mit deinem Claude-Konto läuft und das Foto liest. Die Liste ist eine kleine eigene Seite in der App. Im Reiter REWE läuft rewe.de mit deinem Login; Suche und Warenkorb schickt die App von dort ab, genau so, wie die Seite es selbst tut, und langsam: höchstens eine Anfrage pro Sekunde.</p>
         <p class="mute">Für den PC gibt es im Repo zusätzlich eine Chrome-Erweiterung mit kleinem Server, der Rezepte über die Claude-Code-Kommandozeile liest.</p>
         <p class="mute" style="margin:0">Code und Tests: <a href="https://github.com/Monaco85/RezeptFresh">github.com/Monaco85/RezeptFresh</a></p>
       </div>
@@ -367,6 +372,7 @@ gh secret set KEYSTORE_PASSWORD</code></pre>
     <details class="faq"><summary>Gibt's das fürs iPhone?</summary><div>Leider nein. Den REWE-Warenkorb kann nur eine echte App befüllen, und iPhone-Apps außerhalb des App Store sind mühsam.</div></details>
     <details class="faq"><summary>„REWE möchte eine Bestätigung“ – was nun?</summary><div>REWE prüft manchmal, ob ein Mensch am Werk ist. Wechsle in den Reiter REWE, löse die Prüfung und tippe danach nochmal auf „In den Warenkorb“.</div></details>
     <details class="faq"><summary>Die App findet keinen Liefermarkt.</summary><div>Im Reiter REWE PLZ eingeben und „Lieferservice“ wählen. Oder unten rechts unter ⚙ Einstellungen die PLZ eintragen.</div></details>
+    <details class="faq"><summary>Stimmt die Reihenfolge im Laden?</summary><div>Sie folgt dem typischen Aufbau der Kette, keinen offiziellen Plänen. Jede Filiale ist etwas anders. Unter „Reihenfolge anpassen“ schiebst du die Abteilungen mit ↑ ↓ an die richtige Stelle; das gilt dann für diese Kette.</div></details>
     <details class="faq"><summary>Wie sicher sind Glutenfrei und Laktosefrei?</summary><div>Die App nimmt die Kennzeichnung von REWE. Glutenfreie und laktosefreie Produkte kommen ganz nach oben. Findet sie keins, sucht sie einmal gezielt nach. Ist trotzdem keins gekennzeichnet, steht ein roter Hinweis am Produkt: dann bitte die Zutaten selbst prüfen. Bei Zöliakie oder Allergie gilt immer die Packung.</div></details>
     <details class="faq"><summary>Wie zuverlässig sind Halal und Koscher?</summary><div>REWE kennzeichnet Bio und Vegan selbst, darauf ist Verlass. Halal und Koscher erkennt die App nur, wenn es im Produktnamen steht. Im Zweifel bitte selbst prüfen.</div></details>
   </div>
