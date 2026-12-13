@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Message
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
@@ -74,6 +75,44 @@ class MainActivity : Activity() {
     @Volatile private var quelle: String? = null
     private var logDatei: File? = null
     private var warLogin = false
+    private lateinit var inhalt: FrameLayout
+    private var popup: WebView? = null
+
+    /** Popup-Fenster (z. B. Google-Anmeldung) über dem Reiter Rezept. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun popupErstellen(): WebView {
+        val w = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            setBackgroundColor(Color.WHITE)
+            webViewClient = LogClient("Popup")
+            webChromeClient = object : WebChromeClient() {
+                override fun onCloseWindow(window: WebView) {
+                    merke("Popup", "Fenster schließt sich")
+                    popupSchliessen()
+                }
+
+                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                    konsole("Popup", m)
+                    return true
+                }
+            }
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
+        inhalt.addView(w, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        popup = w
+        zeige(Reiter.REZEPT)
+        return w
+    }
+
+    private fun popupSchliessen() {
+        val w = popup ?: return
+        popup = null
+        inhalt.removeView(w)
+        w.destroy()
+    }
     @Volatile private var quelleZeit = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -101,7 +140,8 @@ class MainActivity : Activity() {
             addJavascriptInterface(RezeptBruecke(), "RezeptApp")
             settings.databaseEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(false) // Links mit neuem Fenster bleiben hier
+            // Google-Login öffnet ein Popup, das sich danach bei claude.ai zurückmeldet: echte Fenster nötig
+            settings.setSupportMultipleWindows(true)
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = object : LogClient("Rezept") {
                 override fun seiteGewechselt(view: WebView, url: String) {
@@ -146,6 +186,20 @@ class MainActivity : Activity() {
                 override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                     konsole("Rezept", m)
                     return true
+                }
+
+                override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                    merke("Rezept", "neues Fenster (Popup)")
+                    popupSchliessen()
+                    val neu = popupErstellen()
+                    val transport = resultMsg.obj as WebView.WebViewTransport
+                    transport.webView = neu
+                    resultMsg.sendToTarget()
+                    return true
+                }
+
+                override fun onCloseWindow(window: WebView) {
+                    merke("Rezept", "Hauptfenster schließen ignoriert")
                 }
             }
         }
@@ -197,7 +251,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(rezept, true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(rewe, true)
 
-        val inhalt = FrameLayout(this).apply {
+        inhalt = FrameLayout(this).apply {
             listOf(rewe, liste, rezept).forEach { addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         }
         val leiste = LinearLayout(this).apply {
@@ -340,6 +394,7 @@ class MainActivity : Activity() {
         aktiv = r
         val sichtbar = ansicht(r)
         for (v in listOf(rezept, liste, rewe)) v.visibility = if (v == sichtbar) View.VISIBLE else View.INVISIBLE
+        popup?.visibility = if (r == Reiter.REZEPT) View.VISIBLE else View.INVISIBLE
         for (x in Reiter.values()) knoepfe[x]?.alpha = if (x == r) 1f else 0.6f
         if (r == Reiter.LISTE || r == Reiter.EINSTELLUNGEN) {
             val seite = if (r == Reiter.LISTE) "liste" else "einstellungen"
@@ -520,7 +575,9 @@ class MainActivity : Activity() {
     @Deprecated("Activity.onBackPressed reicht hier")
     override fun onBackPressed() {
         val v = ansicht(aktiv)
+        val pop = popup
         when {
+            aktiv == Reiter.REZEPT && pop != null -> if (pop.canGoBack()) pop.goBack() else popupSchliessen()
             (aktiv == Reiter.REZEPT || aktiv == Reiter.REWE) && v.canGoBack() -> v.goBack()
             aktiv != Reiter.REZEPT -> zeige(Reiter.REZEPT)
             else -> super.onBackPressed()
